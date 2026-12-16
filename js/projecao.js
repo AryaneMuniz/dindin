@@ -13,6 +13,7 @@
 
 import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
+import { listarCompromissos } from "./compromissos.js";
 
 const maior = (a, b) => (a > b ? a : b);
 
@@ -258,4 +259,42 @@ export function listarFaturas({ config, estado, hoje }) {
     }
   }
   return lista.sort((a, b) => a.venc.localeCompare(b.venc) || a.cartao.nome.localeCompare(b.cartao.nome));
+}
+
+/**
+ * Lista "a pagar": as mesmas contas e faturas que entram no "pode gastar" (até `ate`),
+ * as já pagas marcadas (pago: true) e guardar/investir do período atual.
+ * Cada item tem o formato que marcarPago/desmarcarPago esperam.
+ */
+export function itensAPagar({ config, estado, hoje, ate }) {
+  const atual = pagamentoAtual(config.pagamentos, hoje);
+  const proximo = pagamentosEntre(config.pagamentos, somarDias(hoje, 1), somarDias(hoje, 400))[0];
+  const contasEFaturas = eventosFuturos({ config, estado, hoje, ate, contarAntes: true, comPagos: true })
+    .filter((e) => e.tipo === "conta" || e.tipo === "fatura")
+    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, valor: -e.valor, pago: Boolean(e.pago),
+                   ...(e.tipo === "fatura" ? { cartaoId: e.cartaoId, venc: e.venc, total: -e.valor } : {}) }));
+  const metas = proximo
+    ? listarCompromissos({ config, estado, hoje, atual, proximo }).filter((c) => c.tipo === "reserva" || c.tipo === "investir")
+    : [];
+  return [...contasEFaturas, ...metas].sort((a, b) => a.data - b.data);
+}
+
+/**
+ * Separa os itens pelo dinheiro que paga cada um: o período de cada pagamento
+ * (do dia em que ele cai até a véspera do seguinte). O que está atrasado fica no atual.
+ * @returns {Array<{ pagamento: {data, regra}, itens, total, falta }>}
+ */
+export function agruparPorPagamento({ config, hoje, ate, itens }) {
+  const atual = pagamentoAtual(config.pagamentos, hoje);
+  const periodos = [...(atual ? [atual] : []), ...pagamentosEntre(config.pagamentos, somarDias(hoje, 1), ate)]
+    .map((p) => ({ pagamento: p, itens: [], total: 0, falta: 0 }));
+  if (!periodos.length) return [];
+  for (const item of itens) {
+    let g = periodos[0];
+    for (const p of periodos) if (p.pagamento.data <= item.data) g = p;
+    g.itens.push(item);
+    g.total += item.total ?? item.valor;
+    if (!item.pago) g.falta += item.total ?? item.valor;
+  }
+  return periodos.filter((g) => g.itens.length);
 }

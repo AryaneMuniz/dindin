@@ -10,13 +10,14 @@ import { mostrarInicio, avisar } from "./inicio.js";
 import { mostrarLancar } from "./lancar.js";
 import { mostrarGastos, irParaMesAtual } from "./gastos.js";
 import { mostrarFaturas } from "./faturas.js";
+import { mostrarContas } from "./contas.js";
 import { mostrarFuturo } from "./futuro.js";
 import { hoje, chave } from "./datas.js";
 
 let raiz = document.getElementById("app");
 
 function irPara(tela) {
-  const alvo = ["config", "lancar", "entrada", "gastos", "faturas", "futuro"].includes(tela) ? `#${tela}` : "";
+  const alvo = ["config", "lancar", "entrada", "gastos", "faturas", "futuro", "contas"].includes(tela) ? `#${tela}` : "";
   if (tela === "gastos") irParaMesAtual();
   // Mudar o # dispara o "hashchange", que já redesenha. Se não mudou, redesenha aqui.
   if (location.hash !== alvo) location.hash = alvo;
@@ -49,6 +50,7 @@ function desenhar() {
   if (location.hash === "#entrada") return mostrarLancar(novo, irPara, avisar, { tipoInicial: "entrada" });
   if (location.hash === "#gastos") return mostrarGastos(novo, irPara);
   if (location.hash === "#faturas") return mostrarFaturas(novo);
+  if (location.hash === "#contas") return mostrarContas(novo);
   if (location.hash === "#futuro") return mostrarFuturo(novo);
   mostrarInicio(novo, irPara);
 }
@@ -64,7 +66,7 @@ window.addEventListener("hashchange", desenhar);
 // Voltou para o app e virou o dia? Refaz a conta — mas SÓ nas telas que só mostram
 // números. Em tela de formulário (lançar, configurações) redesenhar apagaria o que a
 // pessoa estava digitando.
-const TELAS_SO_LEITURA = ["inicio", "gastos", "faturas", "futuro"];
+const TELAS_SO_LEITURA = ["inicio", "gastos", "faturas", "futuro", "contas"];
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (!TELAS_SO_LEITURA.includes(document.body.dataset.tela)) return;

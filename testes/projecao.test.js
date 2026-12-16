@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { criarData } from "../js/datas.js";
-import { projetar, eventosFuturos, podeGastar, listarFaturas, fechamentoDaFatura, vencimentoNoMes, mediaDiaria } from "../js/projecao.js";
+import { projetar, eventosFuturos, podeGastar, itensAPagar, agruparPorPagamento, listarFaturas, fechamentoDaFatura, vencimentoNoMes, mediaDiaria } from "../js/projecao.js";
 import { definirAnterior, marcarPago } from "../js/acoes.js";
 import { adicionarLancamento } from "../js/lancamentos.js";
 import { estadoVazio } from "../js/armazenamento.js";
@@ -173,4 +173,19 @@ test("lista 'A pagar': conta ligada ao salário aparece antes do salário cair, 
   assert.equal(alu.pago, true);                          // a já paga vem marcada
   const semPagos = eventosFuturos({ config: cfg, estado: estadoBase(), hoje, ate: criarData(2027, 1, 28) });
   assert.ok(!semPagos.some((e) => e.pago));              // a conta do dinheiro não vê as pagas
+});
+
+test("aba Contas: itens agrupados pelo pagamento que paga cada um", () => {
+  const ate = criarData(2027, 1, 28);
+  const itens = itensAPagar({ config, estado: estadoBase(), hoje, ate });
+  const grupos = agruparPorPagamento({ config, hoje, ate, itens });
+  const resumo = grupos.map((g) => `${g.pagamento.regra.nome} ${g.pagamento.data.getDate()}/${g.pagamento.data.getMonth() + 1}: ` +
+    g.itens.map((i) => `${i.nome}${i.pago ? "✓" : ""}`).join(","));
+  assert.deepEqual(resumo, [
+    "Adiantamento 15/12: Aluguel✓",
+    "Salário 31/12: Luz,Fatura Cartão A",
+    "Adiantamento 15/1: Aluguel",
+  ]);
+  assert.equal(grupos[0].falta, 0);
+  assert.equal(grupos[1].falta, 50000);
 });

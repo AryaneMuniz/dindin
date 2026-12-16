@@ -3,9 +3,9 @@
 
 import { carregar, salvarConfig, salvarEstado } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
-import { podeGastar, eventosFuturos } from "./projecao.js";
-import { listarCompromissos, entradasAReceber } from "./compromissos.js";
-import { marcarPago, desmarcarPago, receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
+import { podeGastar, itensAPagar } from "./projecao.js";
+import { entradasAReceber } from "./compromissos.js";
+import { receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { gastoDoDia, removerLancamento, adicionarLancamento } from "./lancamentos.js";
 import { itemHtml } from "./gastos.js";
@@ -13,9 +13,7 @@ import { esc, $, novoId, diaExtenso, diaCurto } from "./ui.js";
 
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
 let aviso = "";             // mensagem rápida ("R$ 30 lançado ✓") para a próxima vez que a tela abrir
-let perguntando = null;     // id do compromisso que está perguntando "tirar do saldo?"
 let verConta = false;       // "ver a conta" aberto
-let verPagas = false;       // mostrar as contas já pagas
 
 export function avisar(mensagem) {
   aviso = mensagem;
@@ -36,17 +34,8 @@ export function mostrarInicio(raiz, irPara) {
     return;
   }
   const proximo = r.proximo;
-  // "A pagar" = as mesmas contas e faturas que entram na conta do "pode gastar"
-  // (até o fim do horizonte), mais guardar/investir do período atual.
-  const contasEFaturas = eventosFuturos({ config, estado, hoje: dataHoje, ate: r.horizonte, contarAntes: true, comPagos: true })
-    .filter((e) => e.tipo === "conta" || e.tipo === "fatura")
-    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, valor: -e.valor, pago: Boolean(e.pago),
-                   ...(e.tipo === "fatura" ? { cartaoId: e.cartaoId, venc: e.venc, total: -e.valor } : {}) }));
-  const metas = listarCompromissos({ config, estado, hoje: dataHoje, atual, proximo })
-    .filter((c) => c.tipo === "reserva" || c.tipo === "investir");
-  const compromissos = [...contasEFaturas, ...metas].sort((a, b) => a.data - b.data);
-  const aPagar = compromissos.filter((c) => !c.pago);
-  const pagas = compromissos.filter((c) => c.pago);
+  // Resumo do que falta pagar (a lista completa fica na aba Contas).
+  const aPagar = itensAPagar({ config, estado, hoje: dataHoje, ate: r.horizonte }).filter((c) => !c.pago);
   const aReceber = entradasAReceber({ config, estado, hoje: dataHoje, proximo });
 
   // O que está esperando confirmação "caiu?": o pagamento do período e entradas programadas do dia.
@@ -82,23 +71,6 @@ export function mostrarInicio(raiz, irPara) {
   const mensagem = aviso;
   aviso = "";
 
-  const linhaConta = (c, i) => `
-        <li class="${c.pago ? "pago" : ""}">
-          <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
-            <span class="nome">${esc(c.nome)}</span>
-            <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : diaCurto.format(c.data)}</small>
-            <strong>${reais(c.total ?? c.valor)}</strong></label>
-          ${perguntando === c.id ? `
-          <div class="pergunta">
-            <p>Tirar <strong>${reais(c.total ?? c.valor)}</strong> do saldo?</p>
-            <div class="botoes">
-              <button type="button" class="primario" data-pagar="sim" data-i="${i}">Sim, paguei agora</button>
-              <button type="button" class="secundario" data-pagar="nao" data-i="${i}">Não, já saiu</button>
-            </div>
-            <button type="button" class="link pequeno" data-pagar="cancelar">cancelar</button>
-          </div>` : ""}
-        </li>`;
-
   /** A conta do número grande: tudo que entra e sai até o dia mais apertado. */
   const contaHtml = () => `
       <div class="conta">
@@ -118,9 +90,8 @@ export function mostrarInicio(raiz, irPara) {
       </div>`;
 
   raiz.innerHTML = `
-    <header class="topo linha-topo">
+    <header class="topo">
       <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
-      <button type="button" class="icone" data-nav="config" aria-label="Ajustes">⚙️</button>
     </header>
 
     ${confirmar.map((c) => `
@@ -166,14 +137,14 @@ export function mostrarInicio(raiz, irPara) {
       <ul class="lancamentos">${deHoje.map((l) => itemHtml(l, nomesCartoes)).join("")}</ul>
     </section>` : ""}
 
-    ${compromissos.length ? `
     <section class="bloco">
-      <div class="linha-topo"><h2>A pagar</h2>
-        ${pagas.length ? `<button type="button" class="link pequeno" data-acao="pagas">${verPagas ? "esconder pagas" : `${pagas.length} paga${pagas.length > 1 ? "s" : ""} ✓`}</button>` : ""}</div>
-      ${aPagar.length ? `<ul class="compromissos">${aPagar.map((c) => linhaConta(c, compromissos.indexOf(c))).join("")}</ul>`
+      <div class="linha-topo"><h2>A pagar</h2><button type="button" class="link pequeno" data-nav="contas">ver todas →</button></div>
+      ${aPagar.length ? `<ul class="lancamentos">${aPagar.slice(0, 3).map((c) => `
+        <li><span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : diaCurto.format(c.data)}</small></span>
+          <strong>${reais(c.total ?? c.valor)}</strong></li>`).join("")}</ul>
+        ${aPagar.length > 3 ? `<p class="pequeno apagado">+ ${aPagar.length - 3} conta${aPagar.length - 3 > 1 ? "s" : ""}</p>` : ""}`
         : '<p class="apagado pequeno">Tudo pago ✓</p>'}
-      ${verPagas ? `<ul class="compromissos">${pagas.map((c) => linhaConta(c, compromissos.indexOf(c))).join("")}</ul>` : ""}
-    </section>` : ""}
+    </section>
 
     <section class="bloco">
       <div class="linha-topo"><h2>Vai entrar</h2><button type="button" class="link pequeno" data-nav="entrada">+ programar</button></div>
@@ -228,7 +199,6 @@ export function mostrarInicio(raiz, irPara) {
     let el;
     if ((el = alvo("[data-nav]"))) return irPara(el.dataset.nav);
     if (alvo('[data-acao="conta"]')) { verConta = !verConta; return mostrarInicio(raiz, irPara); }
-    if (alvo('[data-acao="pagas"]')) { verPagas = !verPagas; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-apagar]"))) {
       return doisToques(el, () => salvarEAtualizar({ estado: removerLancamento({ estado, id: el.dataset.apagar }) }));
     }
@@ -247,30 +217,11 @@ export function mostrarInicio(raiz, irPara) {
       escondidos.add(el.dataset.aindaNao);
       return mostrarInicio(raiz, irPara);
     }
-    if ((el = alvo("[data-pagar]"))) {
-      const resposta = el.dataset.pagar;
-      perguntando = null;
-      if (resposta === "cancelar") return mostrarInicio(raiz, irPara);
-      const item = compromissos[Number(el.dataset.i)];
-      return salvarEAtualizar(marcarPago({ config, estado, item, hoje: dataHoje, descontar: resposta === "sim" }));
-    }
     if ((el = alvo("[data-abrir]"))) {
       const form = $(`[data-form="${el.dataset.abrir}"]`, raiz);
       form.hidden = !form.hidden;
       if (!form.hidden) $("input", form).focus();
     }
-  };
-
-  raiz.onchange = (e) => {
-    const i = e.target.dataset.item;
-    if (i === undefined) return;
-    const item = compromissos[Number(i)];
-    if (e.target.checked) {
-      // Antes de marcar, pergunta se é para tirar do saldo (pagou agora) ou não (já tinha saído).
-      perguntando = item.id;
-      return mostrarInicio(raiz, irPara);
-    }
-    salvarEAtualizar(desmarcarPago({ config, estado, item, hoje: dataHoje }));
   };
 
   raiz.onsubmit = (e) => {
