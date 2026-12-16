@@ -41,3 +41,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 desenhar();
+
+// Registra o service worker (sw.js): é o que deixa abrir sem internet.
+// Só funciona em https ou localhost — o GitHub Pages é https.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}

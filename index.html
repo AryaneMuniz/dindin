@@ -7,6 +7,15 @@
   <!-- Cor da barra do navegador no celular -->
   <meta name="theme-color" content="#14161c">
   <title>dindin</title>
+  <!-- Instalar como app: o manifesto diz nome, ícone e "abrir sem barra do navegador" -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+  <!-- iPhone não lê o manifesto inteiro: precisa destas linhas -->
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="dindin">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="css/estilo.css">
   <!-- type="module" permite usar import/export entre os arquivos .js -->
   <script type="module" src="js/app.js"></script>
