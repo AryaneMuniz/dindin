@@ -11,6 +11,7 @@ import { chaveRecebimento, marcarPago } from "./acoes.js";
 import { itensAPagar } from "./projecao.js";
 import { esc, $, $$, diaCurto } from "./ui.js";
 import { travaLigada, ligarTrava, desligarTrava, temBiometria } from "./trava.js";
+import { TEMAS, temaEscolhido, escolherTema } from "./tema.js";
 import { lerExtrato, conferir, desdeQueUsa } from "./extrato.js";
 import { preencher } from "./lancar.js";
 
@@ -177,6 +178,7 @@ const GRUPOS = [
   ] },
   { titulo: "App", itens: [
     ["nome", "pessoa", "Seu nome"],
+    ["tema", "sol", "Aparência"],
     ["categorias", "etiqueta", "Categorias"],
     ["backup", "baixar", "Backup"],
     ["trava", "cadeado", "Bloqueio com Face ID"],
@@ -201,6 +203,7 @@ function resumo(id, config, estado) {
     categorias: `${(config.categorias ?? CATEGORIAS_PADRAO).length}`,
     backup: estado.ultimoBackup ? `último ${curta(estado.ultimoBackup)}` : "nunca feito",
     trava: travaLigada() ? "ligado" : "desligado",
+    tema: TEMAS[temaEscolhido()],
     extrato: "",
   }[id];
 }
@@ -209,6 +212,7 @@ export function mostrarConfiguracoes(raiz, aoSair) {
   const aberta = location.hash.split("/")[1];
   if (aberta === "backup") return telaBackup(raiz);
   if (aberta === "trava") return telaTrava(raiz);
+  if (aberta === "tema") return telaTema(raiz);
   if (aberta === "extrato") return telaExtrato(raiz);
   const secao = SECOES.find((s) => s.id === aberta);
   if (secao) return telaSecao(raiz, secao);
@@ -331,6 +335,21 @@ function telaExtrato(raiz) {
     preencher({ tipo: t.valor > 0 ? "entrada" : "gasto", valor: Math.abs(t.valor), data: t.data, descricao: t.descricao });
     location.hash = "#lancar";
   };
+}
+
+/** Aparência: troca na hora, sem botão de salvar. */
+function telaTema(raiz) {
+  const atual = temaEscolhido();
+  raiz.innerHTML = `
+    ${cabecalho("Aparência")}
+    <section class="secao">
+      <fieldset class="segmentado largo" aria-label="Aparência">
+        ${Object.entries(TEMAS).map(([id, nome]) => `
+        <label><input type="radio" name="tema" value="${id}"${id === atual ? " checked" : ""}><span>${nome}</span></label>`).join("")}
+      </fieldset>
+      <p class="ajuda">Automático segue o iPhone: claro de dia, escuro à noite (se ele estiver assim).</p>
+    </section>`;
+  raiz.onchange = (e) => { if (e.target.name === "tema") escolherTema(e.target.value); };
 }
 
 async function telaTrava(raiz) {

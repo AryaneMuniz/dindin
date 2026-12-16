@@ -17,6 +17,10 @@ import { hoje, chave } from "./datas.js";
 import { preencherIcones } from "./icones.js";
 import { ligarMovimento } from "./movimento.js";
 import { travaLigada, mostrarTrava } from "./trava.js";
+import { aplicarTema, ouvirAparelho } from "./tema.js";
+
+aplicarTema();
+ouvirAparelho();
 
 let raiz = document.getElementById("app");
 // Ordem das telas: ir para uma "à direita" desliza da direita, e vice-versa.
