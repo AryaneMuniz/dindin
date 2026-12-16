@@ -10,6 +10,7 @@ import { hoje, chave, pagamentoAtual } from "./datas.js";
 import { chaveRecebimento, marcarPago } from "./acoes.js";
 import { itensAPagar } from "./projecao.js";
 import { esc, $, $$, diaCurto } from "./ui.js";
+import { travaLigada, ligarTrava, desligarTrava, temBiometria } from "./trava.js";
 
 // Na configuração inicial só o essencial; o resto fica em Ajustes.
 const PASSOS = SECOES.filter((s) => !s.soAjustes);
@@ -175,6 +176,7 @@ const GRUPOS = [
     ["nome", "pessoa", "Seu nome"],
     ["categorias", "etiqueta", "Categorias"],
     ["backup", "baixar", "Backup"],
+    ["trava", "cadeado", "Bloqueio com Face ID"],
   ] },
 ];
 
@@ -195,12 +197,14 @@ function resumo(id, config, estado) {
     nome: config.nome || "",
     categorias: `${(config.categorias ?? CATEGORIAS_PADRAO).length}`,
     backup: estado.ultimoBackup ? `último ${curta(estado.ultimoBackup)}` : "nunca feito",
+    trava: travaLigada() ? "ligado" : "desligado",
   }[id];
 }
 
 export function mostrarConfiguracoes(raiz, aoSair) {
   const aberta = location.hash.split("/")[1];
   if (aberta === "backup") return telaBackup(raiz);
+  if (aberta === "trava") return telaTrava(raiz);
   const secao = SECOES.find((s) => s.id === aberta);
   if (secao) return telaSecao(raiz, secao);
   telaMenu(raiz);
@@ -281,21 +285,49 @@ function telaSecao(raiz, s) {
   };
 }
 
+async function telaTrava(raiz) {
+  const ligada = travaLigada();
+  const pode = await temBiometria();
+  raiz.innerHTML = `
+    ${cabecalho("Bloqueio com Face ID")}
+    <section class="secao">
+      <p class="ajuda">${ligada ? "Ligado: o app pede o Face ID ao abrir e quando você volta depois de um tempo." :
+        "O app pede o Face ID (ou o código do iPhone) ao abrir. Protege de uma olhadinha de quem pegar o seu celular."}</p>
+      ${pode || ligada ? `<button type="button" class="primario" data-nav="trava">${ligada ? "Desligar" : "Ligar"}</button>`
+        : '<p class="erro">Este aparelho não tem Face ID ou digital disponível para o app.</p>'}
+      <p class="erro aviso-trava" hidden></p>
+    </section>`;
+  raiz.onclick = async (e) => {
+    if (e.target.closest("[data-nav]")?.dataset.nav !== "trava") return;
+    if (ligada) { desligarTrava(); salvoAgora = "Bloqueio desligado"; location.hash = "#config"; return; }
+    try {
+      await ligarTrava();
+      salvoAgora = "Bloqueio ligado ✓";
+      location.hash = "#config";
+    } catch {
+      const aviso = $(".aviso-trava", raiz);
+      aviso.textContent = "Não deu para ligar. Tente de novo.";
+      aviso.hidden = false;
+    }
+  };
+}
+
 function telaBackup(raiz) {
   const { estado } = carregar();
   raiz.innerHTML = `
     ${cabecalho("Backup")}
     <section class="secao">
-      <p class="ajuda">Seus dados ficam só neste aparelho. ${estado.ultimoBackup ? `Último backup: ${curta(estado.ultimoBackup)}.` : "Você ainda não fez nenhum."}</p>
-      <button type="button" class="primario" data-nav="exportar">Baixar backup</button>
+      <p class="ajuda">Seus dados ficam só neste aparelho. ${estado.ultimoBackup ? `Último backup: ${curta(estado.ultimoBackup)}.` : "Você ainda não fez nenhum."}
+        No iPhone, escolha <strong>Salvar em Arquivos → iCloud Drive</strong>: assim o backup fica na nuvem.</p>
+      <button type="button" class="primario" data-nav="exportar">Fazer backup</button>
       <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-nav="importar" hidden></label>
       <p class="erro aviso-backup" hidden></p>
     </section>`;
 
-  raiz.onclick = (e) => {
+  raiz.onclick = async (e) => {
     if (e.target.closest("[data-nav]")?.dataset.nav !== "exportar") return;
-    baixarBackup();
-    salvoAgora = "Backup baixado ✓";
+    if (!(await baixarBackup())) return; // cancelou
+    salvoAgora = "Backup feito ✓";
     location.hash = "#config";
   };
 

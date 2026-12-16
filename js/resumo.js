@@ -4,6 +4,25 @@
 // Compra no crédito NÃO soma com a fatura paga: ela aparece em "credito" (o que você
 // comprou) e o dinheiro sai depois, quando a fatura é paga (em "faturas").
 
+import { faturaAtual } from "./cartoes.js";
+
+/**
+ * O que já está preso nas faturas dos próximos meses (parcelas e compras antigas),
+ * depois da fatura de agora. [{ anoMes: "2027-02", valor }] em ordem.
+ */
+export function comprometido({ config, estado, hoje }) {
+  const porMes = new Map();
+  for (const cartao of config.cartoes ?? []) {
+    const atual = faturaAtual(cartao, hoje);
+    for (const [venc, v] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
+      if (venc <= atual || !(v > 0) || estado.pagos?.[`fatura:${cartao.id}:${venc}`]) continue;
+      const m = venc.slice(0, 7);
+      porMes.set(m, (porMes.get(m) ?? 0) + v);
+    }
+  }
+  return [...porMes].sort(([a], [b]) => a.localeCompare(b)).map(([anoMes, valor]) => ({ anoMes, valor }));
+}
+
 /** @param anoMes "2026-12" */
 export function resumoDoMes({ estado, anoMes }) {
   const doMes = (data) => typeof data === "string" && data.startsWith(anoMes);

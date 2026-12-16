@@ -45,6 +45,8 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/icones.js` | os ícones de linha (SVG) usados no lugar de emojis |
 | `js/assinaturas.js` | assinaturas no cartão: viram gasto sozinhas no dia da cobrança e já contam nas faturas futuras |
 | `js/sugestao.js` | o app aprende com o que você lança: categoria automática pela descrição, autocompletar e avisos de limite |
+| `js/trava.js` | bloqueio com Face ID (chave de acesso do próprio iPhone, sem servidor) |
+| `js/compartilhar.js` | o resumo do mês vira uma imagem para compartilhar |
 | `js/movimento.js` | o que faz o app reagir: números que contam até o valor novo, barras que enchem e o "ir para" que abre outra tela já no lugar certo |
 | `js/calendario.js` | gera o arquivo de lembretes (.ics) com os vencimentos para o calendário do celular |
 | `js/rapido.js` | atalhos de gasto rápido (os gastos que mais se repetem) |

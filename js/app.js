@@ -16,6 +16,7 @@ import { mostrarFuturo } from "./futuro.js";
 import { hoje, chave } from "./datas.js";
 import { preencherIcones } from "./icones.js";
 import { ligarMovimento } from "./movimento.js";
+import { travaLigada, mostrarTrava } from "./trava.js";
 
 let raiz = document.getElementById("app");
 // Ordem das telas: ir para uma "à direita" desliza da direita, e vice-versa.
@@ -89,14 +90,28 @@ window.addEventListener("hashchange", desenhar);
 // números. Em tela de formulário (lançar, configurações) redesenhar apagaria o que a
 // pessoa estava digitando.
 const TELAS_SO_LEITURA = ["inicio", "gastos", "faturas", "futuro", "contas"];
+let saiuEm = 0;
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) { saiuEm = Date.now(); return; }
+  // Bloqueio ligado e ficou fora mais de 1 minuto: pede o Face ID de novo.
+  if (travaLigada() && Date.now() - saiuEm > 60000) return travar();
   if (!TELAS_SO_LEITURA.includes(document.body.dataset.tela)) return;
   if (document.body.dataset.dia !== chave(hoje())) desenhar();
 });
 
+/** Mostra a tela de bloqueio; destravou → desenha a tela de antes. */
+function travar() {
+  document.getElementById("abas").hidden = true;
+  const novo = raiz.cloneNode(false);
+  raiz.replaceWith(novo);
+  raiz = novo;
+  document.body.dataset.tela = "trava";
+  mostrarTrava(novo, desenhar);
+}
+
 ligarMovimento(); // números e barras animam sozinhos quando mudam
-desenhar();
+if (travaLigada()) travar();
+else desenhar();
 
 // Registra o service worker (sw.js): é o que deixa abrir sem internet.
 // Só funciona em https ou localhost — o GitHub Pages é https.

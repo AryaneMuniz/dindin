@@ -314,7 +314,7 @@ export function mostrarInicio(raiz, irPara) {
     if ((el = alvo("[data-desfazer]"))) {
       return salvarEAtualizar({ estado: removerLancamento({ estado, id: el.dataset.desfazer }) });
     }
-    if (alvo('[data-acao="backup"]')) { baixarBackup(); return mostrarInicio(raiz, irPara); }
+    if (alvo('[data-acao="backup"]')) return baixarBackup().then(() => mostrarInicio(raiz, irPara));
     if (alvo('[data-acao="backup-depois"]')) {
       return salvarEAtualizar({ estado: { ...estado, backupAdiado: chave(dataHoje) } });
     }

@@ -127,17 +127,30 @@ export function precisaBackup(estado, hojeData) {
   return Boolean(estado.usaDesde) && dias(estado.usaDesde) >= 7;
 }
 
-/** Baixa o backup (.json) e anota a data, para o lembrete saber. */
-export function baixarBackup() {
-  const pacote = exportar();
-  const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `dindin-backup-${chave(hoje())}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+/**
+ * Backup: no iPhone abre o "compartilhar" (dá para escolher Salvar em Arquivos → iCloud
+ * Drive, e o backup fica na nuvem). Onde não dá, baixa o arquivo. Anota a data, para o
+ * lembrete saber. Devolve false se a pessoa cancelou.
+ */
+export async function baixarBackup() {
+  const nome = `dindin-backup-${chave(hoje())}.json`;
+  const texto = JSON.stringify(exportar(), null, 2);
+  const arquivo = typeof File === "function" ? new File([texto], nome, { type: "application/json" }) : null;
+  if (arquivo && navigator.canShare?.({ files: [arquivo] })) {
+    try { await navigator.share({ files: [arquivo] }); }
+    catch (e) { if (e.name === "AbortError") return false; baixarArquivo(texto, nome); }
+  } else baixarArquivo(texto, nome);
   const { estado } = carregar();
   salvarEstado({ ...estado, ultimoBackup: chave(hoje()), backupAdiado: null });
+  return true;
+}
+
+function baixarArquivo(texto, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 export function apagarTudo() {

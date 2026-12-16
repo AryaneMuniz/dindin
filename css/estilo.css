@@ -608,3 +608,13 @@ details.linha[open] > .campos { animation: entra .22s ease; }
 @media (prefers-reduced-motion: reduce) {
   #app.troca, .detalhe.abrindo, details.linha[open] > .campos, .toast, .chips label.sugerida span { animation: none; }
 }
+
+/* ---------- Leva C ---------- */
+.trava { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; animation: entra .3s ease; }
+.trava img { border-radius: 18px; }
+.trava h1 { margin: 0; font-size: 1.6rem; }
+.trava .primario { min-width: 200px; }
+.comprometido { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.comprometido li { display: grid; grid-template-columns: 4.5em 1fr auto; align-items: center; gap: 10px; }
+.comprometido .progresso { margin: 0; }
+.comprometido span { color: var(--apagado); }

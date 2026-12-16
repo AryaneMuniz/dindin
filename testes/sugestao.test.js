@@ -32,3 +32,13 @@ test("avisos de limite: 80% ou mais, do mais estourado para o menos", () => {
   assert.deepEqual(avisos.map((a) => `${a.categoria} ${Math.round(a.uso * 100)} ${a.passou}`),
     ["Saúde 100 false", "Mercado 83 false"]);
 });
+
+test("já comprometido: faturas depois da de agora, por mês, sem as pagas", async () => {
+  const { comprometido } = await import("../js/resumo.js");
+  const config = { cartoes: [{ id: "c1", fechamento: 28, vencimento: 5 }, { id: "c2", fechamento: 10, vencimento: 20 }] };
+  const estado = { faturas: { c1: { "2027-01-05": 1000, "2027-02-05": 2000, "2027-03-05": 500 }, c2: { "2027-01-20": 700, "2027-02-20": 300 } },
+    pagos: { "fatura:c1:2027-03-05": { valor: 500 } } };
+  // hoje 16/12: fatura de agora do c1 = jan/05; do c2 = jan/20 (fechou dia 10)
+  const r = comprometido({ config, estado, hoje: new Date(2026, 11, 16) });
+  assert.deepEqual(r, [{ anoMes: "2027-02", valor: 2300 }]);
+});

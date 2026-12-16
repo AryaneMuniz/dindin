@@ -9,6 +9,8 @@ import { hoje, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, diaCurto } from "./ui.js";
 import { numero, barra, pegarFoco, destacar } from "./movimento.js";
+import { compartilharResumo } from "./compartilhar.js";
+import { icone } from "./icones.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -80,7 +82,8 @@ export function mostrarGastos(raiz, irPara) {
 
     <section class="bloco">
       <div class="linha-topo"><h2>Resumo do mês</h2>
-        <button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button></div>
+        <span><button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button>
+          <button type="button" class="olho" data-acao="compartilhar" aria-label="Compartilhar o resumo">${icone("compartilhar")}</button></span></div>
       <div class="linha-bloco"><span>Entrou</span><strong class="positivo">${reais(res.entradas)}</strong></div>
       <div class="linha-bloco"><span>Débito / Pix</span><strong>${reais(res.diaADia)}</strong></div>
       <div class="linha-bloco"><span>Contas pagas</span><strong>${reais(res.contas)}</strong></div>
@@ -167,6 +170,15 @@ export function mostrarGastos(raiz, irPara) {
   raiz.onclick = (e) => {
     if (e.target.closest('[data-nav="voltar"]')) return irPara("inicio");
     if (e.target.closest('[data-acao="ano"]')) { verAno = !verAno; return mostrarGastos(raiz, irPara); }
+    if (e.target.closest('[data-acao="compartilhar"]')) {
+      return compartilharResumo({
+        titulo: nomeMes.format(new Date(ano, mes - 1, 1)),
+        destaque: ["Economia", pct(res.economia)],
+        linhas: [["Entrou", res.entradas], ["Débito / Pix", res.diaADia], ["Contas pagas", res.contas],
+                 ["Faturas pagas", res.faturas], ["Guardei / investi", res.guardado]],
+        categorias: categorias.filter(([, v]) => v > 0),
+      });
+    }
     const editarId = e.target.closest("[data-editar]")?.dataset.editar;
     if (editarId) { editar(editarId, "gastos"); return irPara("lancar"); }
     const cat = e.target.closest("[data-limite]")?.dataset.limite;
