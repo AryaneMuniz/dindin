@@ -15,6 +15,7 @@ import { mostrarContas } from "./contas.js";
 import { mostrarFuturo } from "./futuro.js";
 import { hoje, chave } from "./datas.js";
 import { preencherIcones } from "./icones.js";
+import { ligarMovimento } from "./movimento.js";
 
 let raiz = document.getElementById("app");
 preencherIcones(document.getElementById("abas"));
@@ -86,6 +87,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.body.dataset.dia !== chave(hoje())) desenhar();
 });
 
+ligarMovimento(); // números e barras animam sozinhos quando mudam
 desenhar();
 
 // Registra o service worker (sw.js): é o que deixa abrir sem internet.

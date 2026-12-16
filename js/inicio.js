@@ -15,6 +15,7 @@ import { editar } from "./lancar.js";
 import { perguntaHtml, responder } from "./pagar.js";
 import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
+import { numero, barra, focar } from "./movimento.js";
 
 let pagandoAviso = null; // id da conta do aviso que está perguntando "paguei"
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
@@ -78,20 +79,20 @@ export function mostrarInicio(raiz, irPara) {
   const ate = diaCurto.format(r.ate);
   let rotulo, valor, situacao, linha;
   if (r.noVermelho) {
-    [rotulo, valor, situacao] = ["Pode gastar hoje", reais(0), "vermelho"];
+    [rotulo, valor, situacao] = ["Pode gastar hoje", 0, "vermelho"];
     // O dia mais apertado é hoje (contas atrasadas/de hoje): "até hoje" soa estranho.
     linha = r.dias === 1 ? `Faltam ${reais(-r.sobra)} para as contas de hoje` : `Faltam ${reais(-r.sobra)} até ${ate}`;
   } else if (r.limitadoHoje && r.restaHoje >= 0) {
     // A média conta com um dinheiro que ainda não caiu: hoje vale só o que tem na conta.
-    [rotulo, valor, situacao] = ["Pode gastar hoje", reais(r.restaHoje), "ok"];
+    [rotulo, valor, situacao] = ["Pode gastar hoje", r.restaHoje, "ok"];
     linha = r.esperando.chega
       ? `${reais(r.porDia)}/dia a partir de ${diaCurto.format(r.esperando.chega)}`
       : `${reais(r.porDia)}/dia quando ${r.esperando.nome} cair`;
   } else if (r.estourou) {
-    [rotulo, valor, situacao] = ["Passou do combinado em", reais(-r.restaHoje), "estourou"];
+    [rotulo, valor, situacao] = ["Passou do combinado em", -r.restaHoje, "estourou"];
     linha = `Combinado: ${reais(r.porDia)}/dia até ${ate}`;
   } else {
-    [rotulo, valor, situacao] = ["Pode gastar hoje", reais(r.restaHoje), "ok"];
+    [rotulo, valor, situacao] = ["Pode gastar hoje", r.restaHoje, "ok"];
     // Sem gasto hoje, o número grande já é o valor por dia: não repete.
     linha = r.restaHoje === r.porDia ? `por dia até ${ate}` : `${reais(r.porDia)}/dia até ${ate}`;
   }
@@ -117,13 +118,13 @@ export function mostrarInicio(raiz, irPara) {
   const contaHtml = () => `
       <div class="conta">
         <div class="linha-bloco"><span>Na conta</span><strong>${reais(estado.saldo.valor)}</strong></div>
-        ${r.eventos.map((ev) => `
-        <div class="linha-bloco"><span>${esc(ev.nome)} <small>${diaCurto.format(ev.data)}</small></span>
-          <strong class="${ev.valor >= 0 ? "positivo" : ""}">${ev.valor >= 0 ? "+" : "−"} ${reais(Math.abs(ev.valor))}</strong></div>`).join("")}
+        ${r.eventos.map((ev, i) => `
+        <${ev.id ? `button type="button" data-ev="${i}"` : "div"} class="linha-bloco${ev.id ? " ir-linha" : ""}"><span>${esc(ev.nome)} <small>${diaCurto.format(ev.data)}</small></span>
+          <strong class="${ev.valor >= 0 ? "positivo" : ""}">${ev.valor >= 0 ? "+" : "−"} ${reais(Math.abs(ev.valor))}</strong></${ev.id ? "button" : "div"}>`).join("")}
         ${gastoHoje ? `<div class="linha-bloco"><span>Gastos de hoje <small>voltam pro dia</small></span><strong>+ ${reais(gastoHoje)}</strong></div>` : ""}
         <div class="linha-bloco total"><span>Sobra em ${ate}</span><strong class="${r.sobra < 0 ? "negativo" : ""}">${reais(r.sobra)}</strong></div>
         ${r.sobra >= 0 ? `<div class="linha-bloco"><span>÷ ${r.dias} dias</span><strong>${reais(r.porDia)}/dia</strong></div>` : ""}
-        <p class="pequeno apagado">${ate} é o dia mais apertado da conta.
+        <p class="pequeno apagado"><button type="button" class="link pequeno" data-ir-dia>${ate}</button> é o dia mais apertado da conta.
           <button type="button" class="link pequeno" data-abrir="outro-dia">${esc(proximo.regra.nome)} vai cair em outro dia?</button></p>
         <form class="inline" data-form="outro-dia" hidden>
           <input name="data" type="date" value="${chave(proximo.data)}">
@@ -158,7 +159,7 @@ export function mostrarInicio(raiz, irPara) {
 
     <section class="cartao" data-estado="${situacao}" aria-live="polite">
       <p class="rotulo">${rotulo}</p>
-      <p class="valor">${valor}</p>
+      <p class="valor">${numero("pode", valor)}</p>
       <div class="linha-topo">
         <p class="proximo">${linha}</p>
         <button type="button" class="link pequeno" data-acao="conta" aria-expanded="${verConta}">${verConta ? "fechar" : "ver a conta"}</button>
@@ -176,7 +177,7 @@ export function mostrarInicio(raiz, irPara) {
       <ul class="avisos">${lembrar.slice(0, 3).map((c, i) => `
         <li>
           <div class="aviso-linha">
-            <span>${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)}</span>
+            <button type="button" class="ir" data-ir="${i}">${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)}</button>
             <strong>${reais(c.total ?? c.valor)}</strong>
             ${pagandoAviso === c.id ? "" : `<button type="button" class="paguei" data-paguei="${i}">paguei</button>`}
           </div>
@@ -194,15 +195,15 @@ export function mostrarInicio(raiz, irPara) {
 
     <section class="bloco">
       <div class="linha-bloco"><span>Saldo</span>
-        <span><strong>${reais(estado.saldo.valor)}</strong> <button type="button" class="link pequeno" data-abrir="ajustar">ajustar</button></span></div>
+        <span><strong>${numero("saldo", estado.saldo.valor)}</strong> <button type="button" class="link pequeno" data-abrir="ajustar">ajustar</button></span></div>
       <form class="inline" data-form="ajustar" hidden>
         <input name="valor" inputmode="decimal" value="${paraCampo(estado.saldo.valor)}" aria-label="Saldo do banco">
         <button class="primario">Salvar</button>
       </form>
       ${gastoHoje ? `<div class="linha-bloco"><span>Gastei hoje</span><strong>${reais(gastoHoje)}</strong></div>` : ""}
       ${reservaAlvo > 0 ? `
-      <div class="linha-bloco"><span>Reserva</span><strong>${reais(estado.reserva)} <small>de ${reais(reservaAlvo)}</small></strong></div>
-      <div class="progresso"><span style="width:${Math.min(100, (estado.reserva / reservaAlvo) * 100)}%"></span></div>` : ""}
+      <div class="linha-bloco"><span>Reserva</span><strong>${numero("reserva", estado.reserva ?? 0)} <small>de ${reais(reservaAlvo)}</small></strong></div>
+      <div class="progresso">${barra("reserva", ((estado.reserva ?? 0) / reservaAlvo) * 100)}</div>` : ""}
     </section>
 
     ${deHoje.length ? `
@@ -231,6 +232,13 @@ export function mostrarInicio(raiz, irPara) {
     if (novo.config) { config = novo.config; salvarConfig(config); }
     if (novo.estado) { estado = novo.estado; salvarEstado(estado); }
     mostrarInicio(raiz, irPara);
+  };
+
+  /** Abre a conta (aba Pagar) ou a fatura de um item, já destacado. */
+  const irParaItem = (c) => {
+    if (c.tipo === "fatura") { focar({ tipo: "fatura", k: `${c.cartaoId}:${c.venc}` }); return irPara("faturas"); }
+    focar({ tipo: "item", id: c.id });
+    irPara("contas");
   };
 
   /** Confirma um "caiu?" (pagamento do período ou entrada programada). */
@@ -265,6 +273,9 @@ export function mostrarInicio(raiz, irPara) {
     let el;
     if ((el = alvo("[data-nav]"))) return irPara(el.dataset.nav);
     if ((el = alvo("[data-editar]"))) { editar(el.dataset.editar, "inicio"); return irPara("lancar"); }
+    if ((el = alvo("[data-ir]"))) return irParaItem(lembrar[Number(el.dataset.ir)]);
+    if ((el = alvo("[data-ev]"))) return irParaItem(r.eventos[Number(el.dataset.ev)]);
+    if (alvo("[data-ir-dia]")) { focar({ tipo: "dia", data: chave(r.ate) }); return irPara("futuro"); }
     if ((el = alvo("[data-paguei]"))) { pagandoAviso = lembrar[Number(el.dataset.paguei)].id; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-pagar]"))) {
       pagandoAviso = null;

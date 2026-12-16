@@ -9,6 +9,8 @@ import { definirAnterior, somarAnterior, marcarPago, desmarcarPago } from "./aco
 import { hoje, chave, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, opcoes, diaCurto, seletorPagar } from "./ui.js";
+import { numero, pegarFoco, destacar } from "./movimento.js";
+import { editar } from "./lancar.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const SITUACAO = { paga: "paga", aberta: "aberta", fechada: "fechada", atrasada: "atrasada" };
@@ -21,6 +23,8 @@ let novaAberta = false;   // formulário "+ parcela de compra antiga"
 export function mostrarFaturas(raiz) {
   const { config, estado } = carregar();
   const h = hoje();
+  const foco = pegarFoco("fatura"); // veio de outra tela: abre essa fatura
+  if (foco) abertas.add(foco.k);
   const todas = listarFaturas({ config, estado, hoje: h });
   const mesAtual = chave(h).slice(0, 7);
   // Meses antigos com tudo pago ficam escondidos atrás de "ver faturas pagas".
@@ -40,7 +44,7 @@ export function mostrarFaturas(raiz) {
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
     <section class="bloco">
-      <div class="linha-bloco"><span>Falta pagar</span><strong>${reais(aPagar)}</strong></div>
+      <div class="linha-bloco"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong></div>
     </section>`}
 
     ${[...porMes].map(([m, faturas]) => {
@@ -74,12 +78,12 @@ export function mostrarFaturas(raiz) {
     const k = `${f.cartao.id}:${f.venc}`;
     const aberta = abertas.has(k);
     return `
-      <li class="fatura" data-situacao="${f.situacao}">
+      <li class="fatura" data-situacao="${f.situacao}" data-k="${esc(k)}">
         <button type="button" class="cabeca" data-abrir="${esc(k)}" aria-expanded="${aberta}">
           <span class="nome">${esc(f.cartao.nome)}
             <small>vence ${diaCurto.format(f.data)} · ${f.situacao === "aberta" ? `fecha ${diaCurto.format(f.fecha)}` : f.situacao === "paga" ? `paga em ${diaCurto.format(lerChave(f.pago.em))}` : f.situacao === "fechada" ? `fechou ${diaCurto.format(f.fecha)}` : "venceu!"}${f.jaPago ? ` · já pagou ${reais(f.jaPago)}` : ""}</small></span>
           <span class="selo">${SITUACAO[f.situacao]}</span>
-          <strong>${reais(f.total)}</strong>
+          <strong>${numero(`fatura:${k}`, f.total)}</strong>
         </button>
         ${aberta ? detalheHtml(f, k) : ""}
       </li>`;
@@ -90,7 +94,7 @@ export function mostrarFaturas(raiz) {
     return `
         <div class="detalhe">
           ${f.compras.length ? `<ul class="lancamentos">${f.compras.map((c) => `
-            <li><span class="nome">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}</small></span>
+            <li><button type="button" class="nome editar" data-editar="${esc(c.id)}">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}</small></button>
               <strong>${reais(c.valor)}</strong></li>`).join("")}</ul>`
             : ""}
           ${f.anterior ? `<div class="linha-bloco"><span>Compras antigas</span><strong>${reais(f.anterior)}</strong></div>` : ""}
@@ -113,6 +117,8 @@ export function mostrarFaturas(raiz) {
         </div>`;
   }
 
+  if (foco) destacar(raiz.querySelector(`[data-k="${CSS.escape(foco.k)}"]`));
+
   // ---------- interações ----------
   const achar = (k) => todas.find((f) => `${f.cartao.id}:${f.venc}` === k);
   const item = (f) => ({ id: `fatura:${f.cartao.id}:${f.venc}`, tipo: "fatura", cartaoId: f.cartao.id, venc: f.venc, valor: f.total, total: f.total });
@@ -122,6 +128,7 @@ export function mostrarFaturas(raiz) {
     const el = (sel) => e.target.closest(sel);
     let b;
     if (el('[data-acao="nova"]')) { novaAberta = !novaAberta; return mostrarFaturas(raiz); }
+    if ((b = el("[data-editar]"))) { editar(b.dataset.editar, "faturas"); location.hash = "#lancar"; return; }
     if (el('[data-acao="ver-pagas"]')) { verPagas = !verPagas; return mostrarFaturas(raiz); }
     if ((b = el("[data-abrir]"))) {
       const k = b.dataset.abrir;

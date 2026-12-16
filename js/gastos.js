@@ -8,13 +8,14 @@ import { removerLancamento } from "./lancamentos.js";
 import { hoje, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, diaCurto } from "./ui.js";
+import { numero, barra } from "./movimento.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
 
 let mesVisto = null; // "2026-12" — lembra o mês aberto enquanto o app está aberto
 let verAno = false;    // tabela do ano (como o "Resumo Economia" da planilha)
-let editandoLimite = null; // categoria com o campo de limite aberto
+let editandoLimite = null; // categoria escolhida: a lista mostra só ela e abre o limite
 let busca = "";            // texto da busca (procura em todos os meses)
 
 /** Sem acento e minúsculo: "Saúde" acha "saude". */
@@ -63,7 +64,8 @@ export function mostrarGastos(raiz, irPara) {
 
   // Agrupa a lista por dia
   const porDia = new Map();
-  for (const l of doMes) (porDia.get(l.data) ?? porDia.set(l.data, []).get(l.data)).push(l);
+  const daLista = editandoLimite ? doMes.filter((l) => l.tipo === "gasto" && l.categoria === editandoLimite) : doMes;
+  for (const l of daLista) (porDia.get(l.data) ?? porDia.set(l.data, []).get(l.data)).push(l);
 
   raiz.innerHTML = `
     <header class="topo"><h1 class="titulo-tela">Gastos</h1></header>
@@ -96,17 +98,17 @@ export function mostrarGastos(raiz, irPara) {
     </section>
 
     <section class="bloco">
-      <div class="linha-bloco"><span>Total gasto</span><strong>${reais(total)}</strong></div>
+      <div class="linha-bloco"><span>Total gasto</span><strong>${numero(`gastos:${mesVisto}`, total)}</strong></div>
       ${gastos.length ? `<div class="linha-bloco"><span>No crédito</span><strong>${noCredito.length} de ${gastos.length} compras · ${reais(noCredito.reduce((s, l) => s + l.valor, 0))}</strong></div>` : ""}
       ${categorias.map(([cat, v]) => {
         const lim = limites[cat];
         const uso = lim ? v / lim : null;
         const estadoBarra = uso == null ? "" : uso > 1 ? "passou" : uso >= 0.8 ? "perto" : "";
         return `
-        <div class="categoria">
+        <div class="categoria${editandoLimite === cat ? " ativa" : ""}">
           <div class="linha-bloco"><span><button type="button" class="link-cat" data-limite="${esc(cat)}">${esc(cat)}</button> ${variacao(cat)}</span>
             <strong>${reais(v)}${lim ? ` <small>de ${reais(lim)}</small>` : ""}</strong></div>
-          <div class="progresso ${estadoBarra}"><span style="width:${Math.min(100, (lim ? uso : v / maior) * 100)}%"></span></div>
+          <div class="progresso ${estadoBarra}">${barra(`cat:${mesVisto}:${cat}`, (lim ? uso : v / maior) * 100)}</div>
           ${uso > 1 ? `<p class="pequeno negativo">Passou ${reais(v - lim)} do limite</p>` : ""}
           ${editandoLimite === cat ? `
           <form class="inline" data-form="limite" data-cat="${esc(cat)}">
@@ -115,7 +117,7 @@ export function mostrarGastos(raiz, irPara) {
           </form>` : ""}
         </div>`;
       }).join("")}
-      ${categorias.length ? '<p class="pequeno apagado">Toque numa categoria para pôr um limite no mês.</p>' : ""}
+      ${categorias.length ? '<p class="pequeno apagado">Toque numa categoria para ver só ela e pôr um limite.</p>' : ""}
       ${gastos.length ? "" : '<p class="apagado pequeno">Nenhum gasto lançado neste mês.</p>'}
     </section>
 
@@ -128,7 +130,7 @@ export function mostrarGastos(raiz, irPara) {
       <div class="linha-topo"><h2>${achados.length} encontrado${achados.length === 1 ? "" : "s"}</h2>
         <strong>${reais(achados.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.valor, 0))}</strong></div>
       <ul class="lancamentos">${achados.map((l) => itemHtml(l, cartoes, true)).join("")}</ul>
-    </section>` : [...porDia].map(([data, itens]) => `
+    </section>` : (editandoLimite ? `<p class="filtro pequeno">Só ${esc(editandoLimite)} · <button type="button" class="link pequeno" data-limite="${esc(editandoLimite)}">ver tudo</button></p>` : "") + [...porDia].map(([data, itens]) => `
     <section class="bloco">
       <h2 class="dia">${diaSemana.format(lerChave(data))}</h2>
       <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>

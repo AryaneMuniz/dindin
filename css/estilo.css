@@ -567,3 +567,25 @@ button.nome.editar small { color: var(--apagado); }
 .objetivos .barra { height: 8px; border-radius: 4px; background: var(--borda); overflow: hidden; margin: 6px 0 4px; }
 .objetivos .barra span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
 .lembretes { display: inline-flex; align-items: center; gap: 6px; margin: 4px auto 16px; }
+
+/* ---------- Tudo reage (leva A) ---------- */
+[data-barra] { transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+.destaque { animation: destaque 1.6s ease; border-radius: 8px; }
+@keyframes destaque { 0%, 45% { background: color-mix(in srgb, var(--ok) 22%, transparent); } 100% { background: transparent; } }
+.recem { animation: entra .45s ease; }
+@keyframes entra { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.previa { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: var(--raio); animation: entra .25s ease; }
+.previa[hidden] { display: none; }
+.previa .linha-bloco { margin: 0; }
+.previa b.desce { color: var(--alerta); }
+.previa b.sobe { color: var(--ok); }
+button.ir, button.ir-linha { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; }
+button.ir { display: inline-flex; align-items: center; gap: 6px; }
+button.ir-linha { width: 100%; }
+.categoria.ativa .link-cat { color: var(--ok); font-weight: 600; }
+.filtro { margin: 0 4px 8px; color: var(--apagado); }
+tr[data-tipo] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .destaque, .recem, .previa { animation: none; }
+  [data-barra] { transition: none; }
+}

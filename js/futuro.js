@@ -4,7 +4,8 @@
 
 import { carregar, salvarConfig } from "./armazenamento.js";
 import { projetar, mediaDiaria, fimDoAnoQueVem, limiteSeguro } from "./projecao.js";
-import { hoje } from "./datas.js";
+import { hoje, chave, lerChave } from "./datas.js";
+import { numero, barra, focar, pegarFoco, destacar } from "./movimento.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
 import { graficoSaldo } from "./grafico.js";
@@ -30,7 +31,7 @@ function objetivosHtml(config, estado, h) {
         return `
         <li>
           <div class="linha-bloco"><span>${esc(o.nome)}</span><strong>${reais(tem)} <small>de ${reais(o.alvo)}</small></strong></div>
-          <div class="barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+          <div class="barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">${barra(`obj:${o.id}`, pct)}</div>
           <small class="apagado">${falta ? `${reais(Math.ceil(falta / meses / 100) * 100)}/mês até ${prazo}` : "completo ✓"}</small>
         </li>`;
       }).join("")}</ul>
@@ -43,6 +44,9 @@ let pontoVisto = null; // mês tocado no gráfico
 export function mostrarFuturo(raiz) {
   const { config, estado } = carregar();
   const h = hoje();
+  // Veio do "dia mais apertado": abre o mês desse dia.
+  const foco = pegarFoco("dia");
+  if (foco) { const d = lerChave(foco.data); mesAberto = `${d.getFullYear()}-${d.getMonth() + 1}`; }
   const media = mediaDiaria({ estado, hoje: h });
   // Gasto do dia a dia na projeção: o que a pessoa escolheu; senão a média (com 7+ dias
   // de uso). Sem nenhum dos dois fica 0 — mas ESCRITO no cartão, para o número grande
@@ -60,7 +64,7 @@ export function mostrarFuturo(raiz) {
 
     <section class="cartao" data-estado="${r.saldoFinal < 0 ? "vermelho" : "ok"}">
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
-      <p class="valor">${reais(r.saldoFinal)}</p>
+      <p class="valor">${numero("futuro-final", r.saldoFinal)}</p>
       <p class="proximo">${gastoDiario ? `gastando ${reais(gastoDiario)} por dia${origem ? ` <small>(${origem})</small>` : ""}` : "sem contar o gasto do dia a dia"}</p>
       <p class="proximo">${r.menor < 0 ? icone("alerta") : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
     </section>
@@ -115,7 +119,7 @@ export function mostrarFuturo(raiz) {
             <table class="extrato">
               <thead><tr><th>Dia</th><th>O quê</th><th>Valor</th><th>Saldo</th></tr></thead>
               <tbody>${m.eventos.map((ev) => `
-                <tr>
+                <tr data-dia="${chave(ev.data)}"${ev.id && ev.tipo !== "entrada" ? ` data-tipo="${ev.tipo}" data-id="${esc(ev.id)}"${ev.tipo === "fatura" ? ` data-k="${esc(`${ev.cartaoId}:${ev.venc}`)}"` : ""}` : ""}>
                   <td>${diaCurto.format(ev.data)}</td>
                   <td>${esc(ev.nome)}${ev.aConfirmar ? " <small>(confirmar)</small>" : ev.atrasado ? " <small>(atrasada)</small>" : ""}</td>
                   <td class="${ev.valor >= 0 ? "positivo" : ""}">${ev.valor >= 0 ? "+" : "−"} ${reais(Math.abs(ev.valor))}</td>
@@ -125,6 +129,12 @@ export function mostrarFuturo(raiz) {
 `
             : '<p class="apagado pequeno">Nada combinado neste mês.</p>'}
           </div>`;
+  }
+
+  if (foco) {
+    // a linha do dia (ou a última antes dele, se nesse dia não acontece nada)
+    const linhas = [...raiz.querySelectorAll("tr[data-dia]")].filter((t) => t.dataset.dia <= foco.data);
+    destacar(linhas.at(-1) ?? raiz.querySelector(`[data-mes="${mesAberto}"]`));
   }
 
   const salvarDiario = (v) => {
@@ -137,6 +147,13 @@ export function mostrarFuturo(raiz) {
   raiz.onclick = (e) => {
     const ponto = e.target.closest("[data-ponto]")?.dataset.ponto;
     if (ponto !== undefined) { pontoVisto = Number(ponto); return mostrarFuturo(raiz); }
+    const ev = e.target.closest("tr[data-tipo]");
+    if (ev) {
+      // tocar numa conta ou fatura do extrato abre ela na aba Pagar
+      if (ev.dataset.tipo === "fatura") { focar({ tipo: "fatura", k: ev.dataset.k }); location.hash = "#faturas"; }
+      else { focar({ tipo: "item", id: ev.dataset.id }); location.hash = "#contas"; }
+      return;
+    }
     const mes = e.target.closest("[data-mes]")?.dataset.mes;
     if (mes) { mesAberto = mesAberto === mes ? null : mes; return mostrarFuturo(raiz); }
     const m = e.target.closest("[data-media]")?.dataset.media;

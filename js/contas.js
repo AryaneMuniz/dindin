@@ -11,12 +11,16 @@ import { esc, diaCurto, seletorPagar } from "./ui.js";
 import { perguntaHtml, responder } from "./pagar.js";
 import { icone } from "./icones.js";
 import { baixarIcs } from "./calendario.js";
+import { numero, pegarFoco, destacar } from "./movimento.js";
 
 let perguntando = null; // id do item que está perguntando "tirar do saldo?"
+let recem = null;       // acabou de marcar: entra com movimento
 
 export function mostrarContas(raiz) {
   const { config, estado } = carregar();
   const h = hoje();
+  const acabou = recem;
+  recem = null;
   const r = podeGastar({ config, estado, hoje: h, gastoHoje: gastoDoDia({ config, estado, hoje: h }) });
   if (!r) {
     raiz.innerHTML = `${seletorPagar("contas")}<p class="apagado">Cadastre os pagamentos em Ajustes.</p>`;
@@ -30,7 +34,7 @@ export function mostrarContas(raiz) {
     const i = itens.indexOf(c);
     const v = c.total ?? c.valor;
     return `
-        <li class="${c.pago ? "pago" : c.atrasado ? "atrasado" : ""}">
+        <li data-id="${esc(c.id)}" class="${c.pago ? "pago" : c.atrasado ? "atrasado" : ""}${c.id === acabou ? " recem" : ""}">
           <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
             <span class="nome"><span>${c.tipo === "fatura" ? icone("cartao") : ""}${esc(c.nome)}</span></span>
             <small>${["reserva", "investir", "objetivo"].includes(c.tipo) ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
@@ -43,21 +47,24 @@ export function mostrarContas(raiz) {
     ${seletorPagar("contas")}
 
     <section class="bloco">
-      <div class="linha-bloco"><span>Falta pagar até ${diaCurto.format(r.horizonte)}</span><strong>${reais(falta)}</strong></div>
+      <div class="linha-bloco"><span>Falta pagar até ${diaCurto.format(r.horizonte)}</span><strong>${numero("contas-falta", falta)}</strong></div>
     </section>
 
     ${grupos.map((g) => `
     <section class="bloco${g.atrasadas ? " grupo-atrasado" : ""}">
       <div class="linha-topo">
         <h2>${g.atrasadas ? `${icone("alerta")} Atrasadas` : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
-        <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${reais(g.falta)}` : "tudo pago ✓"}</strong>
+        <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${numero(`grupo:${g.atrasadas ? "atrasadas" : g.pagamento.data.getTime()}`, g.falta)}` : "tudo pago ✓"}</strong>
       </div>
-      <ul class="compromissos">${g.itens.map(linha).join("")}</ul>
+      <ul class="compromissos">${[...g.itens].sort((a, b) => a.pago - b.pago).map(linha).join("")}</ul>
     </section>`).join("")}
 
     ${grupos.length ? "" : '<p class="bloco apagado pequeno">Nenhuma conta cadastrada. Cadastre em Ajustes → Contas fixas.</p>'}
     ${(config.contasFixas ?? []).length || (config.cartoes ?? []).length
       ? `<button type="button" class="link pequeno lembretes" data-calendario>${icone("sino")} Lembretes no calendário</button>` : ""}`;
+
+  const foco = pegarFoco("item");
+  if (foco) destacar(raiz.querySelector(`[data-id="${CSS.escape(foco.id)}"]`));
 
   // ---------- interações ----------
   const gravar = (novo) => { salvarEstado(novo.estado); mostrarContas(raiz); };
@@ -74,9 +81,11 @@ export function mostrarContas(raiz) {
     if (e.target.closest("[data-calendario]")) return baixarIcs({ config, hoje: h });
     const b = e.target.closest("[data-pagar]");
     if (!b) return;
+    const qual = perguntando;
     perguntando = null;
     const novo = responder({ botao: b, itens, config, estado, hoje: h });
     if (!novo) return mostrarContas(raiz);
+    recem = qual;
     gravar(novo);
   };
 }

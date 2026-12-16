@@ -2,7 +2,8 @@
 // abre com o teclado de números pronto, um toque na categoria, um em Salvar.
 
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
-import { adicionarLancamento, editarLancamento } from "./lancamentos.js";
+import { adicionarLancamento, editarLancamento, gastoDoDia } from "./lancamentos.js";
+import { podeGastar } from "./projecao.js";
 import { vencimentoDaCompra, dividirParcelas } from "./cartoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { paraCentavos, reais } from "./dinheiro.js";
@@ -75,6 +76,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
           Já contar no "pode gastar" antes de cair (só se cair antes do próximo pagamento)</label>
       </div>
 
+      <div class="previa" aria-live="polite" hidden></div>
       <p class="erro" role="alert" hidden></p>
       <div class="botoes fixos"><button type="submit" class="primario">Salvar</button></div>
     </form>`;
@@ -137,9 +139,67 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       ? `Cai na fatura do ${cartao.nome} que vence ${venc}.`
       : `${n}x${valor ? ` de ${reais(dividirParcelas(valor, n)[1])}` : ""} · a 1ª na fatura que vence ${venc}. Só ela pesa no "pode gastar" agora.`;
   }
-  raiz.addEventListener("input", () => { atualizar(); guardarRascunho(); });
-  raiz.addEventListener("change", () => { atualizar(); guardarRascunho(); });
+  /** Os dados do lançamento, como estão no formulário agora. */
+  function lerDados(valor, data, id) {
+    const tipo = form.dataset.tipo;
+    const forma = tipo === "gasto" ? $('[name="forma"]:checked', form).value : null;
+    const cartaoId = forma === "credito" ? $('[name="cartaoId"]:checked, [name="cartaoId"][type="hidden"]', form)?.value : null;
+    return {
+      id, tipo, data, valor,
+      categoria: tipo === "gasto" ? $('[name="categoria"]:checked', form)?.value ?? "Outros" : null,
+      descricao: $('[name="descricao"]', form).value.trim(),
+      forma, cartaoId,
+      nParcelas: forma === "credito" ? Number($('[name="parcelas"]', form).value) : 1,
+      criadoEm: new Date().toISOString(),
+    };
+  }
+
+  // Prévia: faz a conta COMO SE já tivesse salvo (num estado de mentirinha, que não é
+  // gravado) e mostra o que muda: o "pode gastar" de hoje, a fatura e se falta dinheiro.
+  const dia = hoje();
+  const contaDoDia = (est) => podeGastar({ config, estado: est, hoje: dia, gastoHoje: gastoDoDia({ config, estado: est, hoje: dia }) });
+  const deHoje = (r) => (r.noVermelho ? 0 : r.restaHoje);
+  const antes = contaDoDia(estado);
+  const semHoje = antes && podeGastar({ config, estado, hoje: dia });
+  let espera;
+  function previa() {
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      const caixa = $(".previa", form);
+      const valor = paraCentavos(valorCampo.value);
+      const data = $('[name="data"]', form).value;
+      if (!antes || !(valor > 0) || !data || form.dataset.futura === "sim") { caixa.hidden = true; return; }
+      const id = ed ? ed.id : "previa";
+      let depois;
+      try {
+        const dados = lerDados(valor, data, id);
+        depois = ed ? editarLancamento({ config, estado, id, dados }) : adicionarLancamento({ config, estado, dados });
+      } catch { caixa.hidden = true; return; }
+      const r = contaDoDia(depois);
+      const a = Math.max(0, deHoje(antes)), b = Math.max(0, deHoje(r));
+      const linhas = [`<div class="linha-bloco"><span>Pode gastar hoje</span>
+        <strong>${a === b ? `${reais(a)} <small>não muda</small>` : `${reais(a)} → <b class="${b < a ? "desce" : "sobe"}">${reais(b)}</b>`}</strong></div>`];
+      const l = depois.lancamentos.find((x) => x.id === id);
+      if (l?.forma === "credito" && l.parcelas?.[0]) {
+        const venc = l.parcelas[0].fatura;
+        const fa = estado.faturas?.[l.cartaoId]?.[venc] ?? 0, fb = depois.faturas[l.cartaoId][venc];
+        linhas.push(`<div class="linha-bloco"><span>Fatura ${diaCurto.format(lerChave(venc))}</span><strong>${reais(fa)} → <b>${reais(fb)}</b></strong></div>`);
+      }
+      // Falta dinheiro? Conta só com o dinheiro que vai existir (sem devolver o gasto de hoje).
+      const fim = podeGastar({ config, estado: depois, hoje: dia });
+      if (fim.noVermelho && !semHoje.noVermelho) linhas.push(`<p class="pequeno negativo">Ficariam faltando ${reais(-fim.sobra)} ${fim.dias === 1 ? "hoje" : `até ${diaCurto.format(fim.ate)}`}</p>`);
+      else if (deHoje(r) < 0) linhas.push(`<p class="pequeno negativo">Passa ${reais(-deHoje(r))} do que dá para hoje</p>`);
+      // o "por dia" só aparece quando aperta (no crédito ele pode até subir: a fatura vem depois)
+      else if (r.porDia < antes.porDia) linhas.push(`<p class="pequeno apagado">${reais(antes.porDia)}/dia → ${reais(r.porDia)}/dia até ${diaCurto.format(r.ate)}</p>`);
+      caixa.innerHTML = linhas.join("");
+      caixa.hidden = false;
+    }, 120);
+  }
+
+  raiz.addEventListener("input", () => { atualizar(); previa(); guardarRascunho(); });
+  raiz.addEventListener("change", () => { atualizar(); previa(); guardarRascunho(); });
   atualizar();
+  previa();
 
   raiz.addEventListener("click", (e) => {
     if (e.target.closest('[data-nav="voltar"]')) { if (!ed) limparRascunho(); irPara(voltarPara); }
@@ -168,16 +228,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       return irPara("inicio");
     }
 
-    const forma = tipo === "gasto" ? $('[name="forma"]:checked', form).value : null;
-    const cartaoId = forma === "credito" ? $('[name="cartaoId"]:checked, [name="cartaoId"][type="hidden"]', form)?.value : null;
-    const dados = {
-      id: novoId(), tipo, data, valor,
-      categoria: tipo === "gasto" ? $('[name="categoria"]:checked', form)?.value ?? "Outros" : null,
-      descricao: $('[name="descricao"]', form).value.trim(),
-      forma, cartaoId,
-      nParcelas: forma === "credito" ? Number($('[name="parcelas"]', form).value) : 1,
-      criadoEm: new Date().toISOString(),
-    };
+    const dados = lerDados(valor, data, novoId());
+    const { forma, cartaoId } = dados;
 
     if (ed) {
       salvarEstado(editarLancamento({ config, estado, id: ed.id, dados }));
