@@ -43,6 +43,8 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/grafico.js` | o gráfico do saldo mês a mês (SVG) da aba Futuro |
 | `js/resumo.js` | resumo do mês e do ano: entrou, gastou, guardou, economia % |
 | `js/icones.js` | os ícones de linha (SVG) usados no lugar de emojis |
+| `js/assinaturas.js` | assinaturas no cartão: viram gasto sozinhas no dia da cobrança e já contam nas faturas futuras |
+| `js/calendario.js` | gera o arquivo de lembretes (.ics) com os vencimentos para o calendário do celular |
 | `js/rapido.js` | atalhos de gasto rápido (os gastos que mais se repetem) |
 | `js/projecao.js` | a conta da projeção dia a dia e a lista de faturas (funções puras, com testes) |
 | `js/lancamentos.js` | o que cada lançamento faz no saldo e nas faturas (e como desfazer) |

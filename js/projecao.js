@@ -14,6 +14,7 @@
 import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
 import { faturaAtual } from "./cartoes.js";
+import { assinaturasPrevistas } from "./assinaturas.js";
 
 const maior = (a, b) => (a > b ? a : b);
 
@@ -32,7 +33,7 @@ export function mediaDiaria({ estado, hoje }) {
   const de = chave(somarDias(hoje, -29));
   const ate = chave(hoje);
   const total = estado.lancamentos
-    .filter((l) => l.tipo === "gasto" && l.data >= de && l.data <= ate)
+    .filter((l) => l.tipo === "gasto" && !l.assinatura && l.data >= de && l.data <= ate) // assinatura já conta na fatura
     .reduce((s, l) => s + l.valor, 0);
   // Divide pelos dias em que o app foi usado (no máximo 30). Com menos de 7 dias
   // a média ainda não diz nada: devolve 0 (sem sugestão).
@@ -136,8 +137,16 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
   }
 
   // ---- faturas (as que ainda não foram pagas) ----
+  // + as assinaturas que ainda vão ser cobradas (amanhã em diante), na fatura em que caem.
+  const previstas = {};
+  for (const a of assinaturasPrevistas({ config, hoje, ate })) {
+    const f = (previstas[a.cartaoId] ??= {});
+    f[a.venc] = (f[a.venc] ?? 0) + a.valor;
+  }
   for (const cartao of config.cartoes ?? []) {
-    for (const [venc, total] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
+    const faturas = { ...(estado.faturas?.[cartao.id] ?? {}) };
+    for (const [venc, v] of Object.entries(previstas[cartao.id] ?? {})) faturas[venc] = (faturas[venc] ?? 0) + v;
+    for (const [venc, total] of Object.entries(faturas)) {
       const id = `fatura:${cartao.id}:${venc}`;
       const d = lerChave(venc);
       if (d > ate) continue;
@@ -183,6 +192,32 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
         add(p.data, "meta", nome, -valor, { id, metaTipo: tipoMeta });
         if (tipoMeta === "reserva") reserva += valor;
       }
+    }
+  }
+
+  // ---- objetivos (viagem, curso...) ----
+  // O que falta ÷ pagamentos até o fim do mês do prazo (os não marcados), arredondado
+  // para cima em reais. Marcado = já está em estado.objetivos, então sai do "falta".
+  for (const o of config.objetivos ?? []) {
+    const regra = o.pagamentoId && config.pagamentos.find((p) => p.id === o.pagamentoId);
+    if (!regra || !o.prazo || !(o.alvo > 0)) continue;
+    const [pa, pm] = o.prazo.split("-").map(Number);
+    const todos = pagamentosEntre([regra], inicio, criarData(pa, pm, ultimoDiaDoMes(pa, pm)));
+    const idDe = (p) => `obj:${o.id}:${chave(p.data)}`;
+    let falta = Math.max(0, o.alvo - (estado.objetivos?.[o.id] ?? 0));
+    let restantes = todos.filter((p) => !pagos[idDe(p)]).length;
+    for (const p of todos) {
+      if (p.data > ate) break;
+      const extra = { id: idDe(p), metaTipo: "objetivo", objetivoId: o.id };
+      if (pagos[extra.id]) {
+        if (comPagos) add(p.data, "meta", o.nome, -pagos[extra.id].valor, { ...extra, pago: true });
+        continue;
+      }
+      const v = Math.min(falta, Math.ceil(falta / restantes / 100) * 100);
+      restantes--;
+      if (v <= 0) continue;
+      add(p.data, "meta", o.nome, -v, extra);
+      falta -= v;
     }
   }
 

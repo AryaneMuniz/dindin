@@ -4,7 +4,8 @@
 //                             lançar gasto (#lancar), lançar entrada (#entrada), gastos do mês (#gastos),
 //                             faturas (#faturas) ou futuro (#futuro). Embaixo, a barra de abas.
 
-import { carregar } from "./armazenamento.js";
+import { carregar, salvarEstado } from "./armazenamento.js";
+import { lancarAssinaturas } from "./assinaturas.js";
 import { mostrarAssistente, mostrarConfiguracoes } from "./configuracao.js";
 import { mostrarInicio, avisar } from "./inicio.js";
 import { mostrarLancar } from "./lancar.js";
@@ -35,7 +36,12 @@ function desenhar() {
   raiz.replaceWith(novo);
   raiz = novo;
 
-  const { config } = carregar();
+  const { config, estado } = carregar();
+  // Chegou o dia de alguma assinatura? Vira gasto no cartão (uma vez só).
+  if (config?.assinaturas?.length) {
+    const novo = lancarAssinaturas({ config, estado, hoje: hoje() });
+    if (novo !== estado) salvarEstado(novo);
+  }
   window.scrollTo(0, 0);
   // Guarda qual tela e qual dia estão desenhados (ver o "visibilitychange" lá embaixo).
   document.body.dataset.dia = chave(hoje());

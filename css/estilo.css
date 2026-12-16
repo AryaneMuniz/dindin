@@ -561,3 +561,9 @@ button.nome.editar small { color: var(--apagado); }
 .variacao.subiu { color: var(--alerta); }
 .variacao.caiu { color: var(--ok); }
 .segmentado[hidden] { display: none; }
+
+/* ---------- Leva 3 ---------- */
+.objetivos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.objetivos .barra { height: 8px; border-radius: 4px; background: var(--borda); overflow: hidden; margin: 6px 0 4px; }
+.objetivos .barra span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
+.lembretes { display: inline-flex; align-items: center; gap: 6px; margin: 4px auto 16px; }

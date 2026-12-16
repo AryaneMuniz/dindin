@@ -11,6 +11,9 @@ import { chaveRecebimento, marcarPago } from "./acoes.js";
 import { itensAPagar } from "./projecao.js";
 import { esc, $, $$, diaCurto } from "./ui.js";
 
+// Na configuração inicial só o essencial; o resto fica em Ajustes.
+const PASSOS = SECOES.filter((s) => !s.soAjustes);
+
 function secaoHtml(s, rascunho) {
   return `
   <section class="secao" data-secao="${s.id}">
@@ -49,11 +52,11 @@ export function mostrarAssistente(raiz, aoTerminar) {
   let passo = 0;
 
   function desenhar(erro = "") {
-    const s = SECOES[passo];
-    const ultimo = passo === SECOES.length - 1;
+    const s = PASSOS[passo];
+    const ultimo = passo === PASSOS.length - 1;
     raiz.innerHTML = `
-      <header class="topo"><p class="saudacao">Configuração inicial · ${passo + 1} de ${SECOES.length}</p>
-        <div class="progresso"><span style="width:${((passo + 1) / SECOES.length) * 100}%"></span></div></header>
+      <header class="topo"><p class="saudacao">Configuração inicial · ${passo + 1} de ${PASSOS.length}</p>
+        <div class="progresso"><span style="width:${((passo + 1) / PASSOS.length) * 100}%"></span></div></header>
       ${passo === 0 ? '<p class="boasvindas">Oi! Vamos montar o seu dindin. Tudo o que você digitar fica <strong>só neste aparelho</strong>.</p>' : ""}
       <form class="form" novalidate>
         ${secaoHtml(s, rascunho)}
@@ -95,9 +98,9 @@ export function mostrarAssistente(raiz, aoTerminar) {
   };
   raiz.onsubmit = (e) => {
     e.preventDefault();
-    const erro = lerSecao(SECOES[passo], raiz, rascunho);
+    const erro = lerSecao(PASSOS[passo], raiz, rascunho);
     if (erro) return desenhar(erro);
-    if (passo < SECOES.length - 1) { passo++; return desenhar(); }
+    if (passo < PASSOS.length - 1) { passo++; return desenhar(); }
     gravar(rascunho, { primeiraVez: true });
     perguntarJaPagas(raiz, aoTerminar);
   };
@@ -125,7 +128,7 @@ function perguntarJaPagas(raiz, aoTerminar) {
           ${itens.map((i, n) => `
           <li><label><input type="checkbox" data-pago="${n}" checked>
             <span class="nome">${esc(i.nome)}</span>
-            <small>${i.tipo === "reserva" || i.tipo === "investir" ? "" : diaCurto.format(i.original)}</small>
+            <small>${["reserva", "investir", "objetivo"].includes(i.tipo) ? "" : diaCurto.format(i.original)}</small>
             <strong>${reais(i.total ?? i.valor)}</strong></label></li>`).join("")}
         </ul>
       </section>
@@ -161,10 +164,12 @@ const GRUPOS = [
     ["pagamentos", "carteira", "Pagamentos"],
     ["saldo", "banco", "Saldo"],
     ["metas", "alvo", "Guardar e investir"],
+    ["objetivos", "bandeira", "Objetivos"],
   ] },
   { titulo: "Contas e cartões", itens: [
     ["cartoes", "cartao", "Cartões"],
     ["contasFixas", "documento", "Contas fixas"],
+    ["assinaturas", "repetir", "Assinaturas"],
   ] },
   { titulo: "App", itens: [
     ["nome", "pessoa", "Seu nome"],
@@ -185,6 +190,8 @@ function resumo(id, config, estado) {
     metas: m.guardar || m.investir ? `${reais((m.guardar ?? 0) + (m.investir ?? 0))}/mês` : "desligado",
     cartoes: nomes(config.cartoes) || "nenhum",
     contasFixas: contas.length ? `${contas.length} · ${reais(contas.reduce((t, c) => t + (c.valor ?? 0), 0))}/mês` : "nenhuma",
+    objetivos: nomes(config.objetivos) || "nenhum",
+    assinaturas: (config.assinaturas ?? []).length ? `${config.assinaturas.length} · ${reais(config.assinaturas.reduce((t, a) => t + a.valor, 0))}/mês` : "nenhuma",
     nome: config.nome || "",
     categorias: `${(config.categorias ?? CATEGORIAS_PADRAO).length}`,
     backup: estado.ultimoBackup ? `último ${curta(estado.ultimoBackup)}` : "nunca feito",
@@ -213,7 +220,7 @@ function telaMenu(raiz) {
           <a href="#config/${id}" class="menu-item">
             <span class="menu-icone">${icone(ic)}</span>
             <span class="menu-nome">${titulo}</span>
-            <small class="menu-resumo${["saldo", "metas", "contasFixas"].includes(id) ? " valor-oculto" : ""}">${esc(resumo(id, config, estado))}</small>
+            <small class="menu-resumo${["saldo", "metas", "contasFixas", "assinaturas"].includes(id) ? " valor-oculto" : ""}">${esc(resumo(id, config, estado))}</small>
             <span class="seta" aria-hidden="true">›</span>
           </a>`).join("")}
       </nav>`).join("")}

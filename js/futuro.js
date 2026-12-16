@@ -11,6 +11,31 @@ import { graficoSaldo } from "./grafico.js";
 import { icone } from "./icones.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+const mesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit" });
+
+/** Cada objetivo: barra de quanto já tem e quanto falta por mês até o prazo. */
+function objetivosHtml(config, estado, h) {
+  const lista = config.objetivos ?? [];
+  if (!lista.length) return "";
+  return `
+    <section class="bloco">
+      <h2>Objetivos</h2>
+      <ul class="objetivos">${lista.map((o) => {
+        const tem = estado.objetivos?.[o.id] ?? 0;
+        const [a, m] = o.prazo.split("-").map(Number);
+        const meses = Math.max(1, (a - h.getFullYear()) * 12 + m - (h.getMonth() + 1) + 1);
+        const falta = Math.max(0, o.alvo - tem);
+        const pct = Math.min(100, Math.round((tem / o.alvo) * 100));
+        const prazo = mesCurto.format(new Date(a, m - 1, 1)).replace(". de ", "/").replace(" de ", "/");
+        return `
+        <li>
+          <div class="linha-bloco"><span>${esc(o.nome)}</span><strong>${reais(tem)} <small>de ${reais(o.alvo)}</small></strong></div>
+          <div class="barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+          <small class="apagado">${falta ? `${reais(Math.ceil(falta / meses / 100) * 100)}/mês até ${prazo}` : "completo ✓"}</small>
+        </li>`;
+      }).join("")}</ul>
+    </section>`;
+}
 const dataLonga = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 let mesAberto = null; // "2027-3"
 let pontoVisto = null; // mês tocado no gráfico
@@ -54,6 +79,8 @@ export function mostrarFuturo(raiz) {
       </form>
       ${media > 0 && media !== gastoDiario ? `<button type="button" class="link pequeno" data-media="${media}">usar minha média: ${reais(media)}</button>` : ""}
     </section>
+
+    ${objetivosHtml(config, estado, h)}
 
     <section class="bloco">
       <h2>Mês a mês</h2>

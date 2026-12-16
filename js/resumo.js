@@ -20,7 +20,7 @@ export function resumoDoMes({ estado, anoMes }) {
   }
   for (const [id, p] of Object.entries(estado.pagos ?? {})) {
     if (!doMes(p.em)) continue;
-    if (id.startsWith("meta:")) guardado += p.valor;
+    if (id.startsWith("meta:") || id.startsWith("obj:")) guardado += p.valor;
     else if (id.startsWith("fatura:")) faturas += p.valor;
     else contas += p.valor;
   }

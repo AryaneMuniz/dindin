@@ -10,6 +10,7 @@ import { reais } from "./dinheiro.js";
 import { esc, diaCurto, seletorPagar } from "./ui.js";
 import { perguntaHtml, responder } from "./pagar.js";
 import { icone } from "./icones.js";
+import { baixarIcs } from "./calendario.js";
 
 let perguntando = null; // id do item que está perguntando "tirar do saldo?"
 
@@ -32,7 +33,7 @@ export function mostrarContas(raiz) {
         <li class="${c.pago ? "pago" : c.atrasado ? "atrasado" : ""}">
           <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
             <span class="nome"><span>${c.tipo === "fatura" ? icone("cartao") : ""}${esc(c.nome)}</span></span>
-            <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
+            <small>${["reserva", "investir", "objetivo"].includes(c.tipo) ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
             <strong>${reais(v)}</strong></label>
           ${perguntando === c.id ? perguntaHtml(c, i) : ""}
         </li>`;
@@ -54,7 +55,9 @@ export function mostrarContas(raiz) {
       <ul class="compromissos">${g.itens.map(linha).join("")}</ul>
     </section>`).join("")}
 
-    ${grupos.length ? "" : '<p class="bloco apagado pequeno">Nenhuma conta cadastrada. Cadastre em Ajustes → Contas fixas.</p>'}`;
+    ${grupos.length ? "" : '<p class="bloco apagado pequeno">Nenhuma conta cadastrada. Cadastre em Ajustes → Contas fixas.</p>'}
+    ${(config.contasFixas ?? []).length || (config.cartoes ?? []).length
+      ? `<button type="button" class="link pequeno lembretes" data-calendario>${icone("sino")} Lembretes no calendário</button>` : ""}`;
 
   // ---------- interações ----------
   const gravar = (novo) => { salvarEstado(novo.estado); mostrarContas(raiz); };
@@ -68,6 +71,7 @@ export function mostrarContas(raiz) {
   };
 
   raiz.onclick = (e) => {
+    if (e.target.closest("[data-calendario]")) return baixarIcs({ config, hoje: h });
     const b = e.target.closest("[data-pagar]");
     if (!b) return;
     perguntando = null;

@@ -28,18 +28,36 @@ test("somarAnterior soma (duas compras antigas na mesma fatura)", () => {
   assert.equal(e.faturasAnteriores.c1["2027-02-05"], 5000);
 });
 
-test("moverVencimento: fatura, antigas, paga e parcelas mudam de dia no mesmo mês", () => {
+test("moverVencimento: fatura, antigas, paga e parcelas vão para o dia novo", () => {
   let e = adicionarLancamento({ config, estado: est0(), dados: {
     id: "l1", tipo: "gasto", data: "2026-12-16", valor: 6000, categoria: "X", forma: "credito", cartaoId: "c1", nParcelas: 2 } });
   e = somarAnterior({ estado: e, cartaoId: "c1", venc: "2027-01-05", valor: 1000 });
   e.pagos["fatura:c1:2026-12-05"] = { valor: 500, em: "2026-12-05" };
-  const m = moverVencimento({ estado: e, cartaoId: "c1", novoDia: 4 });
+  const m = moverVencimento({ estado: e, cartaoId: "c1", antigo: cartao, novo: { ...cartao, vencimento: 4 } });
   assert.deepEqual(m.faturas.c1, { "2027-01-04": 4000, "2027-02-04": 3000 });
   assert.deepEqual(m.faturasAnteriores.c1, { "2027-01-04": 1000 });
   assert.ok(m.pagos["fatura:c1:2026-12-04"] && !m.pagos["fatura:c1:2026-12-05"]);
   assert.deepEqual(m.lancamentos[0].parcelas.map((p) => p.fatura), ["2027-01-04", "2027-02-04"]);
-  const fev = moverVencimento({ estado: m, cartaoId: "c1", novoDia: 31 });
-  assert.ok("2027-02-28" in fev.faturas.c1); // 31 em fevereiro vira 28
+});
+
+test("moverVencimento: vencimento que passa a cair no mesmo mês do fechamento", () => {
+  // fecha 29, vence 5 → vence 31: a fatura que fechava em dez/29 agora vence dez/31.
+  const e = adicionarLancamento({ config, estado: est0(), dados: {
+    id: "l1", tipo: "gasto", data: "2026-12-16", valor: 6000, categoria: "X", forma: "credito", cartaoId: "c1", nParcelas: 2 } });
+  const novo = { ...cartao, vencimento: 31 };
+  const m = moverVencimento({ estado: e, cartaoId: "c1", antigo: cartao, novo });
+  assert.deepEqual(Object.keys(m.faturas.c1), ["2026-12-31", "2027-01-31"]);
+  // é exatamente onde uma compra nova cairia com os dias novos
+  const outra = adicionarLancamento({ config: { ...config, cartoes: [novo] }, estado: m, dados: {
+    id: "l2", tipo: "gasto", data: "2026-12-17", valor: 100, categoria: "X", forma: "credito", cartaoId: "c1" } });
+  assert.equal(outra.faturas.c1["2026-12-31"], 3100);
+});
+
+test("moverVencimento: mudou o fechamento", () => {
+  // fecha 29 → 10, vence 5 → 20: a de jan/05 (fechou dez/29) vira a que fecha dez/10 → vence dez/20.
+  const e = { ...est0(), faturas: { c1: { "2027-01-05": 5000 } } };
+  const m = moverVencimento({ estado: e, cartaoId: "c1", antigo: cartao, novo: { ...cartao, fechamento: 10, vencimento: 20 } });
+  assert.deepEqual(m.faturas.c1, { "2026-12-20": 5000 });
 });
 
 test("metas aparecem em todos os períodos, com 'reserva primeiro' até completar", () => {

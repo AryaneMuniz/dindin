@@ -85,7 +85,35 @@ function linhaConta(c = {}, rascunho) {
     <label>Pago com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>`);
 }
 
-const LINHAS = { pagamentos: linhaPagamento, cartoes: linhaCartao, contasFixas: linhaConta };
+function linhaAssinatura(a = {}, rascunho) {
+  const cartoes = {};
+  for (const c of rascunho.config.cartoes ?? []) cartoes[c.id] = c.nome;
+  const cats = {};
+  for (const c of rascunho.config.categorias ?? CATEGORIAS_PADRAO) cats[c] = c;
+  return item(`data-id="${esc(a.id ?? novoId())}"`, !a.id, a.nome || "Nova assinatura",
+    a.id ? `dia ${a.dia} · ${reais(a.valor ?? 0)}` : "", `
+    <label>Nome<input name="nome" value="${esc(a.nome ?? "")}" placeholder="Ex.: Streaming"></label>
+    <label>Valor por mês<input name="valor" inputmode="decimal" value="${paraCampo(a.valor)}" placeholder="0,00"></label>
+    <label>Dia da cobrança<input name="dia" type="number" min="1" max="31" inputmode="numeric" value="${a.dia ?? ""}"></label>
+    <label>Cartão<select name="cartaoId">${opcoes(cartoes, a.cartaoId ?? "")}</select></label>
+    <label>Categoria<select name="categoria">${opcoes(cats, a.categoria ?? "Outros")}</select></label>`);
+}
+
+function linhaObjetivo(o = {}, rascunho) {
+  const pagamentos = { "": "Não separar automaticamente" };
+  for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
+  const guardado = o.id ? rascunho.estado.objetivos?.[o.id] ?? 0 : 0;
+  return item(`data-id="${esc(o.id ?? novoId())}"`, !o.id, o.nome || "Novo objetivo",
+    o.id ? `${reais(guardado)} de ${reais(o.alvo ?? 0)}` : "", `
+    <label>Nome<input name="nome" value="${esc(o.nome ?? "")}" placeholder="Ex.: Viagem"></label>
+    <label>Quanto precisa<input name="alvo" inputmode="decimal" value="${paraCampo(o.alvo)}" placeholder="0,00"></label>
+    <label>Até quando<input name="prazo" type="month" value="${esc(o.prazo ?? "")}"></label>
+    <label>Quanto já tem<input name="guardado" inputmode="decimal" value="${paraCampo(guardado)}" placeholder="0,00"></label>
+    <label>Separar com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, o.pagamentoId ?? "")}</select></label>`);
+}
+
+const LINHAS = { pagamentos: linhaPagamento, cartoes: linhaCartao, contasFixas: linhaConta,
+                 assinaturas: linhaAssinatura, objetivos: linhaObjetivo };
 
 function lista(nome, itens, rascunho, textoBotao) {
   return `
@@ -181,16 +209,16 @@ export const SECOES = [
           pagamentoId: campo("pagamentoId") || null,
         };
         if (!diaValido(c.fechamento) || !diaValido(c.vencimento)) return `"${nome}": informe os dias de fechamento e vencimento (1 a 31).`;
-        // Mudou o dia de vencimento? Primeiro as faturas mudam de dia (no mesmo mês).
+        // Mudou fechamento ou vencimento? Primeiro as faturas vão para as datas novas.
         const antigo = (r.config.cartoes ?? []).find((x) => x.id === id);
-        if (antigo && antigo.vencimento !== c.vencimento) {
-          r.estado = moverVencimento({ estado: r.estado, cartaoId: id, novoDia: c.vencimento });
+        if (antigo && (antigo.vencimento !== c.vencimento || antigo.fechamento !== c.fechamento)) {
+          r.estado = moverVencimento({ estado: r.estado, cartaoId: id, antigo, novo: c });
         }
         // O campo mostra a fatura de agora calculada com os dias ANTIGOS. Se a pessoa não
         // mexeu no número, não regrava nada (senão, trocando o dia, o valor iria parar numa
         // segunda fatura e contaria em dobro).
         if (antigo?.fechamento) {
-          const chaveAntes = faturaAtual({ ...antigo, vencimento: c.vencimento }, hoje());
+          const chaveAntes = faturaAtual(c, hoje()); // a de agora, já movida para as datas novas
           const valorAntes = r.estado.faturasAnteriores?.[id]?.[chaveAntes] ?? 0;
           if ((paraCentavos(campo("fatura")) ?? 0) === valorAntes) { novos.push(c); continue; }
         }
@@ -262,6 +290,53 @@ export const SECOES = [
         reservaPrimeiro: campo("reservaPrimeiro").checked,
       };
       r.estado.reserva = paraCentavos(campo("reserva").value) ?? 0;
+      return null;
+    },
+  },
+  {
+    id: "objetivos",
+    soAjustes: true,
+    titulo: "Objetivos",
+    ajuda: "Uma viagem, um curso, um presente… Diga quanto precisa e até quando: o app divide o que falta pelos pagamentos até lá e separa a parte de cada um, como as contas.",
+    html: (r) => lista("objetivos", r.config.objetivos, r, "+ Adicionar objetivo"),
+    ler(raiz, r) {
+      const novos = [];
+      const guardados = {};
+      for (const { id, campo } of lerLinhas(raiz, "objetivos")) {
+        const nome = campo("nome") || "Objetivo";
+        const o = { id, nome, alvo: paraCentavos(campo("alvo")) ?? 0, prazo: campo("prazo") || null, pagamentoId: campo("pagamentoId") || null };
+        if (!(o.alvo > 0)) return `"${nome}": informe quanto precisa.`;
+        if (!o.prazo) return `"${nome}": informe até quando.`;
+        guardados[id] = paraCentavos(campo("guardado")) ?? 0;
+        novos.push(o);
+      }
+      r.config.objetivos = novos;
+      r.estado.objetivos = guardados;
+      return null;
+    },
+  },
+  {
+    id: "assinaturas",
+    soAjustes: true,
+    titulo: "Assinaturas",
+    ajuda: "Cobranças que vêm todo mês no cartão. No dia da cobrança elas viram um gasto sozinhas; antes disso já contam na fatura em que vão cair.",
+    html: (r) => (r.config.cartoes ?? []).length
+      ? lista("assinaturas", r.config.assinaturas, r, "+ Adicionar assinatura")
+      : '<p class="apagado">Cadastre um cartão primeiro.</p>',
+    ler(raiz, r) {
+      if (!(r.config.cartoes ?? []).length) return null;
+      const novos = [];
+      for (const { id, campo } of lerLinhas(raiz, "assinaturas")) {
+        const nome = campo("nome") || "Assinatura";
+        const a = { id, nome, valor: paraCentavos(campo("valor")) ?? 0, dia: numero(campo("dia")),
+                    cartaoId: campo("cartaoId"), categoria: campo("categoria") || "Outros" };
+        if (!(a.valor > 0)) return `"${nome}": informe o valor.`;
+        if (!diaValido(a.dia)) return `"${nome}": informe o dia da cobrança (1 a 31).`;
+        // Vale a partir de hoje: cobranças de antes do cadastro não viram gasto.
+        a.desde = (r.config.assinaturas ?? []).find((x) => x.id === id)?.desde ?? chave(hoje());
+        novos.push(a);
+      }
+      r.config.assinaturas = novos;
       return null;
     },
   },

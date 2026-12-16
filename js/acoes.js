@@ -6,7 +6,7 @@
 // da lista ao mesmo tempo. Então o "dinheiro livre" não muda — a conta já estava
 // reservada. (É o mesmo truque da fatura que conversamos.)
 
-import { chave } from "./datas.js";
+import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, proximoDiaDoMes } from "./datas.js";
 
 export function chaveRecebimento(pagamento) {
   return `${pagamento.regra.id}:${chave(pagamento.original ?? pagamento.data)}`;
@@ -44,6 +44,10 @@ export function marcarPago({ config, estado, item, hoje, descontar = true }) {
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) + item.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) + item.valor;
+  if (item.tipo === "objetivo") {
+    const o = item.id.split(":")[1];
+    est.objetivos = { ...(est.objetivos ?? {}), [o]: (est.objetivos?.[o] ?? 0) + item.valor };
+  }
   return { config: cfg, estado: est };
 }
 
@@ -69,6 +73,10 @@ export function desmarcarPago({ config, estado, item, hoje }) {
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) - registro.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) - registro.valor;
+  if (item.tipo === "objetivo") {
+    const o = item.id.split(":")[1];
+    est.objetivos = { ...(est.objetivos ?? {}), [o]: (est.objetivos?.[o] ?? 0) - registro.valor };
+  }
   return { config: cfg, estado: est };
 }
 
@@ -135,16 +143,23 @@ export function somarAnterior({ estado, cartaoId, venc, valor }) {
 }
 
 /**
- * Mudou o dia de vencimento do cartão: cada fatura muda de dia, no MESMO mês
- * ("2027-01-05" → "2027-01-04"). Move junto: o total, a parte de antes do app, a marca
- * de "paga" e as parcelas gravadas nas compras. Assim nada fica para trás no dia antigo.
+ * Mudou o fechamento ou o vencimento do cartão: cada fatura vai para a data nova.
+ * Quem manda é o FECHAMENTO: a fatura que fechava em dez/29 continua sendo a que fecha
+ * em dezembro (no dia novo), e vence no 1º dia de vencimento depois dele. Assim funciona
+ * até quando o vencimento passa para o mês seguinte (fecha 29, vence 31 → 5).
+ * Move junto: o total, a parte de antes do app, a marca de "paga" e as parcelas
+ * gravadas nas compras. Nada fica para trás na data antiga.
  */
-export function moverVencimento({ estado, cartaoId, novoDia }) {
+export function moverVencimento({ estado, cartaoId, antigo, novo }) {
   const est = structuredClone(estado);
+  const diaNoMes = (a, m, d) => criarData(a, m, Math.min(d, ultimoDiaDoMes(a, m)));
   const novaChave = (k) => {
-    const [a, m] = k.split("-").map(Number);
-    const ultimo = new Date(a, m, 0).getDate();
-    return `${k.slice(0, 8)}${String(Math.min(novoDia, ultimo)).padStart(2, "0")}`;
+    const venc = lerChave(k);
+    // o último fechamento (regra antiga) antes desse vencimento
+    let a = venc.getFullYear(), m = venc.getMonth() + 1;
+    if (diaNoMes(a, m, antigo.fechamento) >= venc && --m === 0) { m = 12; a--; }
+    const fecha = diaNoMes(a, m, novo.fechamento); // mesmo mês, dia novo
+    return chave(proximoDiaDoMes(novo.vencimento, somarDias(fecha, 1)));
   };
   const moverMapa = (mapa) => {
     if (!mapa) return mapa;
