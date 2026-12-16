@@ -140,7 +140,7 @@ export function mostrarInicio(raiz, irPara) {
     <section class="bloco">
       <div class="linha-topo"><h2>A pagar</h2><button type="button" class="link pequeno" data-nav="contas">ver todas →</button></div>
       ${aPagar.length ? `<ul class="lancamentos">${aPagar.slice(0, 3).map((c) => `
-        <li><span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : diaCurto.format(c.data)}</small></span>
+        <li class="${c.atrasado ? "atrasado" : ""}"><span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "atrasada · venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small></span>
           <strong>${reais(c.total ?? c.valor)}</strong></li>`).join("")}</ul>
         ${aPagar.length > 3 ? `<p class="pequeno apagado">+ ${aPagar.length - 3} conta${aPagar.length - 3 > 1 ? "s" : ""}</p>` : ""}`
         : '<p class="apagado pequeno">Tudo pago ✓</p>'}

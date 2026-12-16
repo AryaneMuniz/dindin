@@ -27,10 +27,10 @@ export function mostrarContas(raiz) {
     const i = itens.indexOf(c);
     const v = c.total ?? c.valor;
     return `
-        <li class="${c.pago ? "pago" : ""}">
+        <li class="${c.pago ? "pago" : c.atrasado ? "atrasado" : ""}">
           <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
             <span class="nome">${c.tipo === "fatura" ? "💳 " : ""}${esc(c.nome)}</span>
-            <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : diaCurto.format(c.data)}</small>
+            <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
             <strong>${reais(v)}</strong></label>
           ${perguntando === c.id ? `
           <div class="pergunta">
@@ -52,9 +52,9 @@ export function mostrarContas(raiz) {
     </section>
 
     ${grupos.map((g) => `
-    <section class="bloco">
+    <section class="bloco${g.atrasadas ? " grupo-atrasado" : ""}">
       <div class="linha-topo">
-        <h2>${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small></h2>
+        <h2>${g.atrasadas ? "⚠️ Atrasadas" : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
         <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${reais(g.falta)}` : "tudo pago ✓"}</strong>
       </div>
       <ul class="compromissos">${g.itens.map(linha).join("")}</ul>

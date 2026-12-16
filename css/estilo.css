@@ -416,3 +416,8 @@ main { padding-bottom: calc(var(--altura-abas) + 24px + env(safe-area-inset-bott
 .abas { display: grid; grid-template-columns: repeat(7, 1fr); }
 .abas .mais { padding: 0; }
 .abas button { font-size: 0.68rem; min-width: 0; }
+
+/* Conta atrasada: vermelha até ser marcada */
+.grupo-atrasado { border: 1px solid var(--perigo); }
+.grupo-atrasado h2, .grupo-atrasado .linha-topo > strong { color: var(--perigo); }
+li.atrasado .nome, li.atrasado strong, li.atrasado small { color: var(--perigo) !important; }

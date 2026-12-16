@@ -45,8 +45,14 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
   const pagos = estado.pagos ?? {};
   const atual = pagamentoAtual(config.pagamentos, hoje);
   const inicio = atual ? atual.data : hoje; // começo do período atual
+  // Contas fixas olham para trás até o período em que a pessoa começou a usar o app:
+  // uma conta de um período que já acabou e não foi marcada continua aparecendo (atrasada).
+  const comecou = estado.usaDesde ? lerChave(estado.usaDesde) : inicio;
+  const desde = pagamentoAtual(config.pagamentos, comecou)?.data ?? comecou;
+  const inicioContas = desde < inicio ? desde : inicio;
+  // data = quando pesa (nunca antes de hoje); original = o dia certo dela.
   const add = (data, tipo, nome, valor, extra = {}) =>
-    eventos.push({ data: maior(data, hoje), tipo, nome, valor, ...extra, atrasado: data < hoje });
+    eventos.push({ data: maior(data, hoje), original: data, tipo, nome, valor, ...extra, atrasado: data < hoje });
 
   // ---- pagamentos ----
   if (atual && !estado.recebidos?.[chaveRecebimento(atual)]) {
@@ -72,25 +78,23 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
     if (regra) {
       // Ligada a um pagamento: é paga com o dinheiro dele. Sai no vencimento, se ele cair
       // antes do pagamento seguinte; senão (venceu antes), no dia em que o dinheiro cai.
-      for (const p of pagamentosEntre([regra], inicio, ate)) {
+      for (const p of pagamentosEntre([regra], inicioContas, ate)) {
         const id = `conta:${conta.id}:${chave(p.data)}`;
         const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), somarDias(p.data, 62))[0];
         const venc = proximoDiaDoMes(conta.dia, p.data);
         const quando = seguinte && venc >= seguinte.data ? p.data : venc;
-        if (pagos[id]) { if (comPagos) add(quando, "conta", conta.nome, -pagos[id].valor, { id, pago: true }); continue; }
+        if (pagos[id]) { if (comPagos && p.data >= inicio) add(quando, "conta", conta.nome, -pagos[id].valor, { id, pago: true }); continue; }
         add(quando, "conta", conta.nome, -conta.valor, { id });
       }
     } else {
       // Sem ligação: sai no dia do vencimento, todo mês.
-      let ano = inicio.getFullYear(), mes = inicio.getMonth() + 1;
+      let ano = inicioContas.getFullYear(), mes = inicioContas.getMonth() + 1;
       for (;;) {
         const d = diaNoMes(ano, mes, conta.dia);
         if (d > ate) break;
         const id = `conta:${conta.id}:${chave(d)}`;
-        if (d >= inicio) {
-          if (!pagos[id]) add(d, "conta", conta.nome, -conta.valor, { id });
-          else if (comPagos) add(d, "conta", conta.nome, -pagos[id].valor, { id, pago: true });
-        }
+        if (d >= inicioContas && !pagos[id]) add(d, "conta", conta.nome, -conta.valor, { id });
+        else if (d >= inicio && pagos[id] && comPagos) add(d, "conta", conta.nome, -pagos[id].valor, { id, pago: true });
         if (++mes === 13) { mes = 1; ano++; }
       }
     }
@@ -271,7 +275,8 @@ export function itensAPagar({ config, estado, hoje, ate }) {
   const proximo = pagamentosEntre(config.pagamentos, somarDias(hoje, 1), somarDias(hoje, 400))[0];
   const contasEFaturas = eventosFuturos({ config, estado, hoje, ate, contarAntes: true, comPagos: true })
     .filter((e) => e.tipo === "conta" || e.tipo === "fatura")
-    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, valor: -e.valor, pago: Boolean(e.pago),
+    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, original: e.original, valor: -e.valor,
+                   pago: Boolean(e.pago), atrasado: !e.pago && e.atrasado,
                    ...(e.tipo === "fatura" ? { cartaoId: e.cartaoId, venc: e.venc, total: -e.valor } : {}) }));
   const metas = proximo
     ? listarCompromissos({ config, estado, hoje, atual, proximo }).filter((c) => c.tipo === "reserva" || c.tipo === "investir")
@@ -289,12 +294,15 @@ export function agruparPorPagamento({ config, hoje, ate, itens }) {
   const periodos = [...(atual ? [atual] : []), ...pagamentosEntre(config.pagamentos, somarDias(hoje, 1), ate)]
     .map((p) => ({ pagamento: p, itens: [], total: 0, falta: 0 }));
   if (!periodos.length) return [];
+  // Atrasadas de períodos que já acabaram: grupo próprio, no topo.
+  const atrasadas = { pagamento: null, atrasadas: true, itens: [], total: 0, falta: 0 };
   for (const item of itens) {
-    let g = periodos[0];
-    for (const p of periodos) if (p.pagamento.data <= item.data) g = p;
+    let g;
+    if (item.atrasado && item.original < periodos[0].pagamento.data) g = atrasadas;
+    else for (const p of periodos) if (!g || p.pagamento.data <= item.data) g = p;
     g.itens.push(item);
     g.total += item.total ?? item.valor;
     if (!item.pago) g.falta += item.total ?? item.valor;
   }
-  return periodos.filter((g) => g.itens.length);
+  return [atrasadas, ...periodos].filter((g) => g.itens.length);
 }

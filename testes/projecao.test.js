@@ -189,3 +189,33 @@ test("aba Contas: itens agrupados pelo pagamento que paga cada um", () => {
   assert.equal(grupos[0].falta, 0);
   assert.equal(grupos[1].falta, 50000);
 });
+
+test("conta não marcada de um período que acabou continua aparecendo, como atrasada", () => {
+  const cfg = { ...config, contasFixas: [{ id: "seg", nome: "Seguro", valor: 8000, dia: 18, pagamentoId: "adi" }] };
+  const est = { ...estadoBase(), usaDesde: "2026-12-16" };
+  const depois = criarData(2027, 1, 2); // já no período do salário (31/12)
+  const ate = criarData(2027, 2, 14);
+  const itens = itensAPagar({ config: cfg, estado: est, hoje: depois, ate });
+  const seg = itens.find((i) => i.id === "conta:seg:2026-12-15");
+  assert.equal(seg.atrasado, true);
+  assert.equal(seg.data.getDate(), 2);                     // pesa hoje
+  const grupos = agruparPorPagamento({ config: cfg, hoje: depois, ate, itens });
+  assert.equal(grupos[0].atrasadas, true);
+  assert.deepEqual(grupos[0].itens.map((i) => i.id), ["conta:seg:2026-12-15"]);
+  // e entra na conta do dia
+  assert.ok(eventosFuturos({ config: cfg, estado: est, hoje: depois, ate }).some((e) => e.id === "conta:seg:2026-12-15"));
+});
+
+test("contas de antes de começar a usar o app nunca ficam atrasadas", () => {
+  const cfg = { ...config, contasFixas: [{ id: "seg", nome: "Seguro", valor: 8000, dia: 18, pagamentoId: "adi" }] };
+  const est = { ...estadoBase(), usaDesde: "2027-01-02" };
+  const itens = itensAPagar({ config: cfg, estado: est, hoje: criarData(2027, 1, 2), ate: criarData(2027, 2, 14) });
+  assert.ok(!itens.some((i) => i.id === "conta:seg:2026-12-15"));
+});
+
+test("usaDesde de quem já usava: a data mais antiga registrada", async () => {
+  const { descobrirUsaDesde } = await import("../js/armazenamento.js");
+  const est = { ...estadoVazio(), saldo: { valor: 0, em: "2026-12-16" }, lancamentos: [{ data: "2026-12-14" }], pagos: { x: { em: "2026-12-15" } } };
+  assert.equal(descobrirUsaDesde(est, criarData(2026, 12, 20)), "2026-12-14");
+  assert.equal(descobrirUsaDesde(estadoVazio(), criarData(2026, 12, 20)), "2026-12-20");
+});

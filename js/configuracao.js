@@ -32,6 +32,7 @@ function gravar(rascunho, { primeiraVez }) {
     // marcamos como recebido para o app não perguntar "caiu?" e somar de novo.
     const atual = pagamentoAtual(rascunho.config.pagamentos, dataHoje);
     if (atual) rascunho.estado.recebidos[chaveRecebimento(atual)] = { valor: 0, em: chave(dataHoje), naConfiguracao: true };
+    rascunho.estado.usaDesde ??= chave(dataHoje); // contas de antes disso nunca ficam "atrasadas"
   }
   salvarConfig(rascunho.config);
   salvarEstado(rascunho.estado);

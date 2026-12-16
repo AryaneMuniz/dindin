@@ -8,7 +8,7 @@
 //   config → o que a pessoa ESCOLHEU (pagamentos, cartões, contas, metas, categorias)
 //   estado → o que ACONTECEU (saldo, contas marcadas como pagas, pagamentos recebidos)
 
-import { hoje } from "./datas.js";
+import { hoje, chave } from "./datas.js";
 import { faturaAtual } from "./cartoes.js";
 
 const CHAVE_CONFIG = "dindin.config";
@@ -68,6 +68,18 @@ export function migrarAnteriores(estado) {
   }
 }
 
+/** Desde quando a pessoa usa o app (para saber o que pode estar "atrasado"). Para quem
+ *  já usava antes de existir esse campo: a data mais antiga que o app registrou. */
+export function descobrirUsaDesde(estado, hojeData) {
+  const datas = [
+    estado.saldo?.em,
+    ...(estado.lancamentos ?? []).map((l) => l.data),
+    ...Object.values(estado.pagos ?? {}).map((p) => p.em),
+    ...Object.values(estado.recebidos ?? {}).map((r) => r.em),
+  ].filter(Boolean);
+  return datas.length ? datas.sort()[0] : chave(hojeData);
+}
+
 /** Devolve { config, estado }. config = null quer dizer: primeiro acesso. */
 export function carregar() {
   const config = ler(CHAVE_CONFIG);
@@ -75,6 +87,7 @@ export function carregar() {
   const estado = { ...estadoVazio(), ...(salvo ?? {}) };
   let mudou = false;
   if (salvo && !salvo.faturasAnteriores) { migrarAnteriores(estado); mudou = true; }
+  if (salvo && !salvo.usaDesde) { estado.usaDesde = descobrirUsaDesde(estado, hoje()); mudou = true; }
   if (migrar(config, estado, hoje()) || mudou) {
     salvarConfig(config);
     salvarEstado(estado);
