@@ -20,6 +20,23 @@ export function paraCentavos(texto) {
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
 
+/**
+ * Continha no campo de valor: "12+8,50-3" vira 1750 centavos.
+ * Só + e -. Cada pedaço é lido por paraCentavos (vírgula ou ponto). Sem conta = paraCentavos.
+ * Um "+" sobrando no fim (a pessoa ainda está digitando) é ignorado.
+ */
+export function calcularValor(texto) {
+  const t = String(texto ?? "").replace(/R\$|\s/g, "");
+  if (!/\d[+\-]/.test(t)) return paraCentavos(t);
+  let total = 0;
+  for (const pedaco of t.match(/[+\-]?[^+\-]+/g) ?? []) {
+    const v = paraCentavos(pedaco.replace(/^[+\-]/, ""));
+    if (v == null) return null;
+    total += pedaco[0] === "-" ? -v : v;
+  }
+  return total;
+}
+
 const formatador = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 /** 4156 → "R$ 41,56" */

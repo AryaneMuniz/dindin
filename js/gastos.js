@@ -1,5 +1,5 @@
 // gastos.js — tela "Gastos do mês": total por categoria, crédito × débito e a lista,
-// com a opção de apagar um lançamento (que desfaz o efeito no saldo / na fatura).
+// com a opção de apagar um lançamento (que desfaz o efeito no saldo / na fatura) e de desfazer.
 
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
 import { resumoDoMes, resumoDoAno, compararComMesAnterior } from "./resumo.js";
@@ -20,6 +20,9 @@ let mesVisto = null; // "2026-12" — lembra o mês aberto enquanto o app está 
 let verAno = false;    // tabela do ano (como o "Resumo Economia" da planilha)
 let editandoLimite = null; // categoria escolhida: a lista mostra só ela e abre o limite
 let busca = "";            // texto da busca (procura em todos os meses)
+let buscaAberta = false;   // a lupa no topo abre o campo
+let apagado = null;        // { antes, depois, ate }: o último apagado, para o "desfazer"
+let aviso = "";            // aviso rápido no topo (some sozinho)
 
 /** Sem acento e minúsculo: "Saúde" acha "saude". */
 const normal = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -113,9 +116,10 @@ export function mostrarGastos(raiz, irPara) {
   const daLista = editandoLimite ? doMes.filter((l) => l.tipo === "gasto" && l.categoria === editandoLimite) : doMes;
   for (const l of daLista) (porDia.get(l.data) ?? porDia.set(l.data, []).get(l.data)).push(l);
 
-  raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Gastos</h1></header>
-
+  const podeDesfazer = apagado && Date.now() < apagado.ate;
+  const textoAviso = aviso;
+  aviso = "";
+  const conteudoMes = `
     <div class="linha-topo mes">
       <button type="button" class="secundario" data-mes="-1" aria-label="Mês anterior">‹</button>
       <strong class="nome-mes">${nomeMes.format(new Date(ano, mes - 1, 1))}</strong>
@@ -170,22 +174,33 @@ export function mostrarGastos(raiz, irPara) {
       </table>` : ""}
     </section>
 
-    
-
-    <form class="busca" data-form="busca" role="search">
-      <input name="busca" type="search" placeholder="Buscar em todos os meses" value="${esc(busca)}" aria-label="Buscar lançamentos" autocomplete="off">
-    </form>
-
-    ${achados ? `
-    <section class="bloco">
-      <div class="linha-topo"><h2>${achados.length} encontrado${achados.length === 1 ? "" : "s"}</h2>
-        <strong>${reais(achados.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.valor, 0))}</strong></div>
-      <ul class="lancamentos">${achados.map((l) => itemHtml(l, cartoes, true)).join("")}</ul>
-    </section>` : (editandoLimite ? `<p class="filtro pequeno">Só ${esc(editandoLimite)} · <button type="button" class="link pequeno" data-limite="${esc(editandoLimite)}">ver tudo</button></p>` : "") + (porDia.size ? `
+    ${(editandoLimite ? `<p class="filtro pequeno">Só ${esc(editandoLimite)} · <button type="button" class="link pequeno" data-limite="${esc(editandoLimite)}">ver tudo</button></p>` : "") + (porDia.size ? `
     <section class="bloco lista">${[...porDia].map(([data, itens]) => `
       <div class="sub"><h2 class="dia">${diaSemana.format(lerChave(data))}</h2></div>
       <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>`).join("")}
     </section>` : "")}`;
+
+  const resultado = achados ? `
+    <section class="bloco">
+      <div class="linha-topo"><h2>${achados.length} encontrado${achados.length === 1 ? "" : "s"}</h2>
+        <strong>${reais(achados.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.valor, 0))}</strong></div>
+      ${achados.length ? `<ul class="lancamentos">${achados.map((l) => itemHtml(l, cartoes, true)).join("")}</ul>`
+        : '<p class="apagado pequeno">Nada com esse nome, categoria ou valor.</p>'}
+    </section>` : "";
+
+  const mostrarBusca = buscaAberta || Boolean(busca);
+  raiz.innerHTML = `
+    <header class="topo"><div class="linha-topo">
+      <h1 class="titulo-tela">Gastos</h1>
+      <button type="button" class="olho" data-acao="buscar" aria-pressed="${mostrarBusca}" aria-label="${mostrarBusca ? "Fechar a busca" : "Buscar lançamentos"}">${icone(mostrarBusca ? "fechar" : "lupa")}</button>
+    </div></header>
+    ${mostrarBusca ? `
+    <form class="busca" data-form="busca" role="search">
+      <input name="busca" type="search" placeholder="Nome, categoria ou valor" value="${esc(busca)}" aria-label="Buscar lançamentos" autocomplete="off">
+    </form>` : ""}
+    ${achados ? resultado : conteudoMes}
+    ${textoAviso ? `<p class="toast" role="status">${esc(textoAviso)}${podeDesfazer ? ' <button type="button" class="desfazer" data-acao="desfazer">desfazer</button>' : ""}</p>` : ""}`;
+  if (textoAviso) setTimeout(() => { const t = $(".toast", raiz); if (t) t.hidden = true; }, podeDesfazer ? 6000 : 2500);
 
   if (foco) destacar($(".categoria.ativa", raiz));
 
@@ -215,6 +230,21 @@ export function mostrarGastos(raiz, irPara) {
 
   raiz.onclick = (e) => {
     if (e.target.closest('[data-nav="voltar"]')) return irPara("inicio");
+    if (e.target.closest('[data-acao="buscar"]')) {
+      const abrir = !(buscaAberta || busca);
+      buscaAberta = abrir;
+      if (!abrir) busca = "";
+      mostrarGastos(raiz, irPara);
+      if (abrir) $('[name="busca"]', raiz)?.focus();
+      return;
+    }
+    if (e.target.closest('[data-acao="desfazer"]')) {
+      // Só desfaz se nada mudou depois de apagar (senão perderia o que foi feito no meio).
+      const agora = carregar().estado;
+      if (apagado && JSON.stringify(agora) === apagado.depois) { salvarEstado(apagado.antes); aviso = "Voltou ✓"; }
+      apagado = null;
+      return mostrarGastos(raiz, irPara);
+    }
     if (e.target.closest('[data-acao="ano"]')) { verAno = !verAno; return mostrarGastos(raiz, irPara); }
     if (e.target.closest('[data-acao="compartilhar"]')) {
       return compartilharResumo({
@@ -239,15 +269,11 @@ export function mostrarGastos(raiz, irPara) {
     }
     const apagar = e.target.closest("[data-apagar]")?.dataset.apagar;
     if (apagar) {
-      // 1º toque arma, 2º toque (em até 3 s) apaga — sem janela de confirmação.
-      const botao = e.target.closest("[data-apagar]");
-      if (botao.dataset.armado !== "1") {
-        botao.dataset.armado = "1";
-        botao.textContent = "Apagar?";
-        setTimeout(() => { botao.dataset.armado = ""; botao.textContent = "×"; }, 3000);
-        return;
-      }
-      salvarEstado(removerLancamento({ estado, id: apagar }));
+      // Apaga na hora; o aviso no topo tem "desfazer" por 6 segundos.
+      const depois = removerLancamento({ estado, id: apagar });
+      salvarEstado(depois);
+      apagado = { antes: estado, depois: JSON.stringify(carregar().estado), ate: Date.now() + 6000 };
+      aviso = "Apagado";
       mostrarGastos(raiz, irPara);
     }
   };

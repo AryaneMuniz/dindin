@@ -9,7 +9,7 @@ import { sugerirCategoria, descricoesFrequentes, avisosDeLimite } from "./sugest
 import { anotarDivida } from "./devem.js";
 import { vencimentoDaCompra, dividirParcelas } from "./cartoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
-import { paraCentavos, reais } from "./dinheiro.js";
+import { paraCentavos, calcularValor, reais } from "./dinheiro.js";
 import { CATEGORIAS_PADRAO } from "./secoes.js";
 import { esc, novoId, $, diaCurto } from "./ui.js";
 
@@ -56,7 +56,9 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     </header>
     <form class="form lancar" data-tipo="gasto" novalidate>
       <label class="campo-valor"><span aria-hidden="true">R$</span>
-        <input name="valor" class="valor-grande" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Valor em reais"></label>
+        <input name="valor" class="valor-grande" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Valor em reais">
+        <button type="button" class="mais-conta" data-acao="somar" aria-label="Somar outro valor">+</button></label>
+      <p class="conta-total pequeno apagado" aria-live="polite" hidden></p>
 
       <fieldset class="so-gasto chips" aria-label="Categoria">
         ${categorias.map((c, i) => `<label${i >= 6 ? ' class="extra"' : ""}><input type="radio" name="categoria" value="${esc(c)}"><span>${seloCategoria(c)}${esc(c)}</span></label>`).join("")}
@@ -99,7 +101,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       </div>
 
       <p class="erro" role="alert" hidden></p>
-      <div class="botoes fixos"><div class="previa" aria-live="polite" hidden></div><button type="submit" class="primario">Salvar</button></div>
+      <div class="botoes fixos"><div class="previa" aria-live="polite" hidden></div>${ed ? '<button type="button" class="link repetir" data-acao="repetir">Lançar de novo, com data de hoje</button>' : ""}<button type="submit" class="primario">Salvar</button></div>
     </form>`;
 
   const form = $("form", raiz);
@@ -148,6 +150,11 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
 
   // Mostra "cai na fatura que vence 10/01" enquanto a pessoa preenche.
   function atualizar() {
+    const conta = $(".conta-total", form);
+    const temConta = /\d[+\-]/.test(valorCampo.value);
+    const resultado = temConta ? calcularValor(valorCampo.value) : null;
+    conta.hidden = !temConta;
+    conta.textContent = resultado == null ? "" : `= ${reais(resultado)}`;
     const tipo = $('[name="tipo"]:checked', raiz).value;
     const forma = $('[name="forma"]:checked', form)?.value;
     form.dataset.tipo = tipo;
@@ -161,7 +168,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     if (!cartao || !data) return;
     const venc = diaCurto.format(vencimentoDaCompra(cartao, lerChave(data)));
     const n = Number($('[name="parcelas"]', form).value);
-    const valor = paraCentavos(valorCampo.value);
+    const valor = calcularValor(valorCampo.value);
     info.textContent = n === 1
       ? `Cai na fatura do ${cartao.nome} que vence ${venc}.`
       : `${n}x${valor ? ` de ${reais(dividirParcelas(valor, n)[1])}` : ""} · a 1ª na fatura que vence ${venc}. Só ela pesa no "pode gastar" agora.`;
@@ -193,7 +200,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     clearTimeout(espera);
     espera = setTimeout(() => {
       const caixa = $(".previa", form);
-      const valor = paraCentavos(valorCampo.value);
+      const valor = calcularValor(valorCampo.value);
       const data = $('[name="data"]', form).value;
       if (!antes || !(valor > 0) || !data || form.dataset.futura === "sim") { caixa.hidden = true; return; }
       const id = ed ? ed.id : "previa";
@@ -241,7 +248,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   raiz.addEventListener("change", (e) => {
     // Marcou "dividir": já sugere metade.
     if (e.target.name === "dividir" && e.target.checked && !$('[name="parte"]', form).value) {
-      const v = paraCentavos(valorCampo.value);
+      const v = calcularValor(valorCampo.value);
       if (v) $('[name="parte"]', form).value = (Math.round(v / 2) / 100).toFixed(2).replace(".", ",");
     }
     atualizar(); previa(); guardarRascunho();
@@ -250,17 +257,34 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   previa();
 
   raiz.addEventListener("click", (e) => {
+    if (e.target.closest('[data-acao="somar"]')) {
+      // O teclado de números do iPhone não tem "+": o botão põe o sinal e devolve o foco.
+      if (valorCampo.value && !/[+\-]$/.test(valorCampo.value)) valorCampo.value += "+";
+      valorCampo.focus();
+      atualizar(); previa(); guardarRascunho();
+      return;
+    }
+    if (e.target.closest('[data-acao="repetir"]')) { repetirAgora = true; return form.requestSubmit(); }
     const mais = e.target.closest('[data-acao="todas"]');
     if (mais) { mais.closest("fieldset").dataset.todas = "1"; mais.remove(); return; }
     if (e.target.closest('[data-nav="voltar"]')) { if (!ed) limparRascunho(); irPara(voltarPara); }
   });
 
+  let repetirAgora = false; // "Lançar de novo": cópia com a data de hoje, o original fica igual
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+    const repetir = repetirAgora && ed;
+    repetirAgora = false;
     const erro = $(".erro", form);
-    const valor = paraCentavos(valorCampo.value);
+    const valor = calcularValor(valorCampo.value);
     const data = $('[name="data"]', form).value;
     if (!valor || valor <= 0) { erro.textContent = "Digite o valor."; erro.hidden = false; return valorCampo.focus(); }
+    if (repetir) {
+      const copia = lerDados(valor, chave(hoje()), novoId());
+      salvarEstado(adicionarLancamento({ config, estado, dados: copia }));
+      avisar(`${reais(valor)} lançado de novo ✓`);
+      return irPara("inicio");
+    }
     if (!data) { erro.textContent = "Escolha a data."; erro.hidden = false; return; }
 
     const tipo = form.dataset.tipo;

@@ -820,3 +820,13 @@ html { transition: background-color .25s; }
 .resumo-topo > small + small { margin-top: 2px; }
 .resumo-topo b { color: var(--texto); }
 .cartao + .atencao { margin-top: -4px; }
+
+/* ---------- Leva 14: continha, repetir, lupa ---------- */
+.campo-valor .mais-conta { position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; border-radius: 99px; padding: 0; font-size: 1.4rem; font-weight: 700;
+  background: var(--campo); color: var(--apagado); border: 1px solid var(--borda); }
+.lancar .valor-grande { padding-right: 56px; }
+.conta-total { margin: -6px 0 0; text-align: right; }
+.botoes.fixos .repetir { display: block; margin: 0 auto 10px; }
+.topo .linha-topo h1 { margin: 0; }
+.busca { margin: 0 0 4px; }
