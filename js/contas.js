@@ -6,7 +6,7 @@ import { hoje } from "./datas.js";
 import { podeGastar, itensAPagar, agruparPorPagamento } from "./projecao.js";
 import { gastoDoDia } from "./lancamentos.js";
 import { marcarPago, desmarcarPago } from "./acoes.js";
-import { reais } from "./dinheiro.js";
+import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
 
 let perguntando = null; // id do item que está perguntando "tirar do saldo?"
@@ -34,7 +34,8 @@ export function mostrarContas(raiz) {
             <strong>${reais(v)}</strong></label>
           ${perguntando === c.id ? `
           <div class="pergunta">
-            <p>Tirar <strong>${reais(v)}</strong> do saldo?</p>
+            <label>Valor pago<input name="valorPago" inputmode="decimal" value="${paraCampo(v)}"></label>
+            <p>Tirar do saldo agora?</p>
             <div class="botoes">
               <button type="button" class="primario" data-pagar="sim" data-i="${i}">Sim, paguei agora</button>
               <button type="button" class="secundario" data-pagar="nao" data-i="${i}">Não, já saiu</button>
@@ -79,6 +80,10 @@ export function mostrarContas(raiz) {
     const resposta = b.dataset.pagar;
     perguntando = null;
     if (resposta === "cancelar") return mostrarContas(raiz);
-    gravar(marcarPago({ config, estado, item: itens[Number(b.dataset.i)], hoje: h, descontar: resposta === "sim" }));
+    // Valor real (conta de luz/água muda todo mês): usa o que a pessoa digitou.
+    const item = itens[Number(b.dataset.i)];
+    const pago = paraCentavos(b.closest(".pergunta").querySelector('[name="valorPago"]').value) ?? (item.total ?? item.valor);
+    gravar(marcarPago({ config, estado, item: { ...item, valor: pago, ...(item.tipo === "fatura" ? { total: pago } : {}) },
+                        hoje: h, descontar: resposta === "sim" }));
   };
 }

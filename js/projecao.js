@@ -13,7 +13,6 @@
 
 import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
-import { listarCompromissos } from "./compromissos.js";
 
 const maior = (a, b) => (a > b ? a : b);
 
@@ -116,14 +115,34 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
   }
 
   // ---- guardar / investir ----
+  // Mesma regra do compromissos.js: "reserva primeiro" manda tudo para a reserva até ela
+  // completar (contando o que vai sendo guardado mês a mês); depois, tudo vira investimento.
   const metas = config.metas ?? {};
-  const porMes = (metas.guardar ?? 0) + (metas.investir ?? 0);
+  const guardar = metas.guardar ?? 0, investir = metas.investir ?? 0;
   const regraMetas = metas.pagamentoId && config.pagamentos.find((p) => p.id === metas.pagamentoId);
-  if (porMes > 0 && regraMetas) {
+  if (guardar + investir > 0 && regraMetas) {
+    const alvo = metas.reservaAlvo ?? 0;
+    let reserva = estado.reserva ?? 0;
     for (const p of pagamentosEntre([regraMetas], inicio, ate)) {
       const k = chave(p.data);
-      if (pagos[`meta:reserva:${k}`] || pagos[`meta:investir:${k}`]) continue;
-      add(p.data, "meta", "Guardar / investir", -porMes);
+      let partes;
+      if (metas.reservaPrimeiro && alvo > 0 && reserva < alvo) {
+        partes = [["reserva", "Guardar na reserva", Math.min(guardar + investir, alvo - reserva)]];
+      } else if (metas.reservaPrimeiro && alvo > 0) {
+        partes = [["investir", "Investir", guardar + investir]];
+      } else {
+        partes = [["reserva", "Guardar", guardar], ["investir", "Investir", investir]];
+      }
+      for (const [tipoMeta, nome, valor] of partes) {
+        const id = `meta:${tipoMeta}:${k}`;
+        if (pagos[id]) {
+          if (comPagos) add(p.data, "meta", nome, -pagos[id].valor, { id, metaTipo: tipoMeta, pago: true });
+          continue;
+        }
+        if (valor <= 0) continue;
+        add(p.data, "meta", nome, -valor, { id, metaTipo: tipoMeta });
+        if (tipoMeta === "reserva") reserva += valor;
+      }
     }
   }
 
@@ -271,17 +290,11 @@ export function listarFaturas({ config, estado, hoje }) {
  * Cada item tem o formato que marcarPago/desmarcarPago esperam.
  */
 export function itensAPagar({ config, estado, hoje, ate }) {
-  const atual = pagamentoAtual(config.pagamentos, hoje);
-  const proximo = pagamentosEntre(config.pagamentos, somarDias(hoje, 1), somarDias(hoje, 400))[0];
-  const contasEFaturas = eventosFuturos({ config, estado, hoje, ate, contarAntes: true, comPagos: true })
-    .filter((e) => e.tipo === "conta" || e.tipo === "fatura")
-    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, original: e.original, valor: -e.valor,
-                   pago: Boolean(e.pago), atrasado: !e.pago && e.atrasado,
+  return eventosFuturos({ config, estado, hoje, ate, contarAntes: true, comPagos: true })
+    .filter((e) => e.tipo === "conta" || e.tipo === "fatura" || e.tipo === "meta")
+    .map((e) => ({ id: e.id, tipo: e.tipo === "meta" ? e.metaTipo : e.tipo, nome: e.nome, data: e.data, original: e.original,
+                   valor: -e.valor, pago: Boolean(e.pago), atrasado: !e.pago && e.atrasado,
                    ...(e.tipo === "fatura" ? { cartaoId: e.cartaoId, venc: e.venc, total: -e.valor } : {}) }));
-  const metas = proximo
-    ? listarCompromissos({ config, estado, hoje, atual, proximo }).filter((c) => c.tipo === "reserva" || c.tipo === "investir")
-    : [];
-  return [...contasEFaturas, ...metas].sort((a, b) => a.data - b.data);
 }
 
 /**

@@ -5,7 +5,7 @@
 
 import { carregar, salvarEstado } from "./armazenamento.js";
 import { listarFaturas, vencimentoNoMes } from "./projecao.js";
-import { definirAnterior, marcarPago, desmarcarPago } from "./acoes.js";
+import { definirAnterior, somarAnterior, marcarPago, desmarcarPago } from "./acoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, opcoes, diaCurto } from "./ui.js";
@@ -63,8 +63,9 @@ export function mostrarFaturas(raiz) {
     <section class="bloco">
       <form class="form" data-form="nova-parcela">
         <label>Cartão<select name="cartao">${opcoes(Object.fromEntries(config.cartoes.map((c) => [c.id, c.nome])))}</select></label>
-        <label>Mês do vencimento<input name="mes" type="month" value="${mesAtual}"></label>
-        <label>Valor<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Vence em (1º mês)<input name="mes" type="month" value="${mesAtual}"></label>
+        <label>Valor da parcela<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Repete por<select name="meses">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}">${i === 0 ? "só esse mês" : `${i + 1} meses`}</option>`).join("")}</select></label>
         <button class="primario">Salvar</button>
       </form>
     </section>` : ""}` : ""}`;
@@ -101,7 +102,8 @@ export function mostrarFaturas(raiz) {
           ${paga ? `<button type="button" class="link pequeno" data-desfazer="${esc(k)}">desfazer "paga"</button>`
             : perguntando === k ? `
           <div class="pergunta">
-            <p>Tirar <strong>${reais(f.total)}</strong> do saldo agora?</p>
+            <label>Valor pago<input name="valorPago" inputmode="decimal" value="${paraCampo(f.total)}"></label>
+            <p>Tirar do saldo agora?</p>
             <div class="botoes">
               <button type="button" class="primario" data-pagar="sim" data-k="${esc(k)}">Sim, paguei agora</button>
               <button type="button" class="secundario" data-pagar="nao" data-k="${esc(k)}">Não, o saldo já está certo</button>
@@ -132,7 +134,8 @@ export function mostrarFaturas(raiz) {
       perguntando = null;
       if (resposta === "cancelar") return mostrarFaturas(raiz);
       const f = achar(b.dataset.k);
-      return gravar(marcarPago({ config, estado, item: item(f), hoje: h, descontar: resposta === "sim" }).estado);
+      const pago = paraCentavos(b.closest(".pergunta").querySelector('[name="valorPago"]').value) ?? f.total;
+      return gravar(marcarPago({ config, estado, item: { ...item(f), valor: pago, total: pago }, hoje: h, descontar: resposta === "sim" }).estado);
     }
     if ((b = el("[data-desfazer]"))) {
       const f = achar(b.dataset.desfazer);
@@ -153,11 +156,17 @@ export function mostrarFaturas(raiz) {
       const mes = e.target.mes.value;
       const v = paraCentavos(e.target.valor.value);
       if (!cartao || !mes || v == null || v < 0) return;
-      const venc = vencimentoNoMes(cartao, mes);
-      if (estado.pagos[`fatura:${cartao.id}:${venc}`]) return; // fatura já paga: não mexe
-      abertas.add(`${cartao.id}:${venc}`);
+      // Uma parcela por mês, SOMANDO ao que já tem (pode haver várias compras antigas).
+      let est = estado;
+      const [ano, m1] = mes.split("-").map(Number);
+      for (let i = 0; i < Number(e.target.meses.value); i++) {
+        const d = new Date(ano, m1 - 1 + i, 1);
+        const venc = vencimentoNoMes(cartao, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+        if (est.pagos[`fatura:${cartao.id}:${venc}`]) continue; // fatura já paga: não mexe
+        est = somarAnterior({ estado: est, cartaoId: cartao.id, venc, valor: v });
+      }
       novaAberta = false;
-      gravar(definirAnterior({ estado, cartaoId: cartao.id, venc, valor: v }));
+      gravar(est);
     }
   };
 }

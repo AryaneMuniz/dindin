@@ -89,3 +89,45 @@ export function definirAnterior({ estado, cartaoId, venc, valor }) {
   est.faturasAnteriores[cartaoId][venc] = valor;
   return est;
 }
+
+/** "+ parcela de compra antiga": SOMA na parte de antes do app (pode haver várias compras
+ *  antigas na mesma fatura). Para trocar o valor, é o definirAnterior. */
+export function somarAnterior({ estado, cartaoId, venc, valor }) {
+  const atual = estado.faturasAnteriores?.[cartaoId]?.[venc] ?? 0;
+  return definirAnterior({ estado, cartaoId, venc, valor: atual + valor });
+}
+
+/**
+ * Mudou o dia de vencimento do cartão: cada fatura muda de dia, no MESMO mês
+ * ("2027-01-05" → "2027-01-04"). Move junto: o total, a parte de antes do app, a marca
+ * de "paga" e as parcelas gravadas nas compras. Assim nada fica para trás no dia antigo.
+ */
+export function moverVencimento({ estado, cartaoId, novoDia }) {
+  const est = structuredClone(estado);
+  const novaChave = (k) => {
+    const [a, m] = k.split("-").map(Number);
+    const ultimo = new Date(a, m, 0).getDate();
+    return `${k.slice(0, 8)}${String(Math.min(novoDia, ultimo)).padStart(2, "0")}`;
+  };
+  const moverMapa = (mapa) => {
+    if (!mapa) return mapa;
+    const novo = {};
+    for (const [k, v] of Object.entries(mapa)) novo[novaChave(k)] = (novo[novaChave(k)] ?? 0) + v;
+    return novo;
+  };
+  if (est.faturas?.[cartaoId]) est.faturas[cartaoId] = moverMapa(est.faturas[cartaoId]);
+  if (est.faturasAnteriores?.[cartaoId]) est.faturasAnteriores[cartaoId] = moverMapa(est.faturasAnteriores[cartaoId]);
+  const prefixo = `fatura:${cartaoId}:`;
+  for (const id of Object.keys(est.pagos ?? {})) {
+    if (!id.startsWith(prefixo)) continue;
+    const novoId = prefixo + novaChave(id.slice(prefixo.length));
+    if (novoId === id) continue;
+    est.pagos[novoId] = est.pagos[id];
+    delete est.pagos[id];
+  }
+  for (const l of est.lancamentos ?? []) {
+    if (l.cartaoId !== cartaoId) continue;
+    for (const p of l.parcelas ?? []) p.fatura = novaChave(p.fatura);
+  }
+  return est;
+}

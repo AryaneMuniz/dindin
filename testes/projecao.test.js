@@ -38,13 +38,13 @@ test("eventos: aluguel já pago não entra; luz 05/01; salário 31/12; fatura 05
   assert.deepEqual(nomes, [
     "18/12 Extra 30000",
     "31/12 Salário 150000",
-    "31/12 Guardar / investir -20000",
+    "31/12 Guardar -20000",
     "5/1 Luz -10000",
     "5/1 Fatura Cartão A -40000",
     "15/1 Adiantamento 100000",
     "21/1 Aluguel -50000", // ligada ao adiantamento: sai no vencimento (21), dentro do período
     "29/1 Salário 150000", // 31/01/2027 é domingo → antecipa para sexta 29
-    "29/1 Guardar / investir -20000",
+    "29/1 Guardar -20000",
   ]);
 });
 
@@ -183,11 +183,11 @@ test("aba Contas: itens agrupados pelo pagamento que paga cada um", () => {
     g.itens.map((i) => `${i.nome}${i.pago ? "✓" : ""}`).join(","));
   assert.deepEqual(resumo, [
     "Adiantamento 15/12: Aluguel✓",
-    "Salário 31/12: Luz,Fatura Cartão A",
+    "Salário 31/12: Guardar,Luz,Fatura Cartão A", // guardar/investir aparece no grupo do salário
     "Adiantamento 15/1: Aluguel",
   ]);
   assert.equal(grupos[0].falta, 0);
-  assert.equal(grupos[1].falta, 50000);
+  assert.equal(grupos[1].falta, 70000); // luz + fatura + guardar
 });
 
 test("conta não marcada de um período que acabou continua aparecendo, como atrasada", () => {

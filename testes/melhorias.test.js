@@ -1,0 +1,63 @@
+// Melhorias de 17/12: parcela repetida, mover vencimento, metas por período. Valores inventados.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { criarData } from "../js/datas.js";
+import { somarAnterior, moverVencimento, marcarPago } from "../js/acoes.js";
+import { itensAPagar, eventosFuturos } from "../js/projecao.js";
+import { adicionarLancamento } from "../js/lancamentos.js";
+import { estadoVazio } from "../js/armazenamento.js";
+
+const base = { seNaoForDiaUtil: "antecipa", inicio: null, fim: null, ajustes: {} };
+const cartao = { id: "c1", nome: "Cartão A", fechamento: 29, vencimento: 5 };
+const config = {
+  pagamentos: [
+    { ...base, id: "adi", nome: "Adiantamento", tipo: "dia_fixo", dia: 15, valor: 100000 },
+    { ...base, id: "sal", nome: "Salário", tipo: "ultimo_dia", valor: 150000 },
+  ],
+  contasFixas: [], cartoes: [cartao],
+  metas: { guardar: 20000, investir: 10000, pagamentoId: "sal", reservaPrimeiro: true, reservaAlvo: 50000 },
+};
+const hoje = criarData(2026, 12, 16);
+const est0 = () => ({ ...estadoVazio(), saldo: { valor: 1000, em: "2026-12-16" }, usaDesde: "2026-12-16",
+  recebidos: { "adi:2026-12-15": { valor: 1, em: "2026-12-15" } } });
+
+test("somarAnterior soma (duas compras antigas na mesma fatura)", () => {
+  let e = somarAnterior({ estado: est0(), cartaoId: "c1", venc: "2027-02-05", valor: 3000 });
+  e = somarAnterior({ estado: e, cartaoId: "c1", venc: "2027-02-05", valor: 2000 });
+  assert.equal(e.faturas.c1["2027-02-05"], 5000);
+  assert.equal(e.faturasAnteriores.c1["2027-02-05"], 5000);
+});
+
+test("moverVencimento: fatura, antigas, paga e parcelas mudam de dia no mesmo mês", () => {
+  let e = adicionarLancamento({ config, estado: est0(), dados: {
+    id: "l1", tipo: "gasto", data: "2026-12-16", valor: 6000, categoria: "X", forma: "credito", cartaoId: "c1", nParcelas: 2 } });
+  e = somarAnterior({ estado: e, cartaoId: "c1", venc: "2027-01-05", valor: 1000 });
+  e.pagos["fatura:c1:2026-12-05"] = { valor: 500, em: "2026-12-05" };
+  const m = moverVencimento({ estado: e, cartaoId: "c1", novoDia: 4 });
+  assert.deepEqual(m.faturas.c1, { "2027-01-04": 4000, "2027-02-04": 3000 });
+  assert.deepEqual(m.faturasAnteriores.c1, { "2027-01-04": 1000 });
+  assert.ok(m.pagos["fatura:c1:2026-12-04"] && !m.pagos["fatura:c1:2026-12-05"]);
+  assert.deepEqual(m.lancamentos[0].parcelas.map((p) => p.fatura), ["2027-01-04", "2027-02-04"]);
+  const fev = moverVencimento({ estado: m, cartaoId: "c1", novoDia: 31 });
+  assert.ok("2027-02-28" in fev.faturas.c1); // 31 em fevereiro vira 28
+});
+
+test("metas aparecem em todos os períodos, com 'reserva primeiro' até completar", () => {
+  const itens = itensAPagar({ config, estado: est0(), hoje, ate: criarData(2027, 3, 1) });
+  const metas = itens.filter((i) => i.tipo === "reserva" || i.tipo === "investir");
+  assert.deepEqual(metas.map((m) => `${m.id} ${m.valor}`), [
+    "meta:reserva:2026-12-31 30000",
+    "meta:reserva:2027-01-29 20000",   // falta só 20000 para completar 50000
+    "meta:investir:2027-02-26 30000",  // reserva completa: tudo vira investimento
+  ]);
+});
+
+test("meta paga sai da conta do dia e aparece marcada na lista", () => {
+  const item = { id: "meta:reserva:2026-12-31", tipo: "reserva", valor: 30000 };
+  const { estado } = marcarPago({ config, estado: est0(), item, hoje, descontar: true });
+  assert.equal(estado.reserva, 30000);
+  const ev = eventosFuturos({ config, estado, hoje, ate: criarData(2027, 1, 30) });
+  assert.ok(!ev.some((e) => e.id === "meta:reserva:2026-12-31"));
+  const itens = itensAPagar({ config, estado, hoje, ate: criarData(2027, 1, 30) });
+  assert.equal(itens.find((i) => i.id === "meta:reserva:2026-12-31").pago, true);
+});

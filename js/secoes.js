@@ -8,6 +8,7 @@
 import { esc, opcoes, novoId, $, $$ } from "./ui.js";
 import { paraCentavos, paraCampo } from "./dinheiro.js";
 import { faturaAtual } from "./cartoes.js";
+import { moverVencimento } from "./acoes.js";
 import { hoje } from "./datas.js";
 
 export const CATEGORIAS_PADRAO = [
@@ -165,6 +166,19 @@ export const SECOES = [
           pagamentoId: campo("pagamentoId") || null,
         };
         if (!diaValido(c.fechamento) || !diaValido(c.vencimento)) return `"${nome}": informe os dias de fechamento e vencimento (1 a 31).`;
+        // Mudou o dia de vencimento? Primeiro as faturas mudam de dia (no mesmo mês).
+        const antigo = (r.config.cartoes ?? []).find((x) => x.id === id);
+        if (antigo && antigo.vencimento !== c.vencimento) {
+          r.estado = moverVencimento({ estado: r.estado, cartaoId: id, novoDia: c.vencimento });
+        }
+        // O campo mostra a fatura de agora calculada com os dias ANTIGOS. Se a pessoa não
+        // mexeu no número, não regrava nada (senão, trocando o dia, o valor iria parar numa
+        // segunda fatura e contaria em dobro).
+        if (antigo?.fechamento) {
+          const chaveAntes = faturaAtual({ ...antigo, vencimento: c.vencimento }, hoje());
+          const valorAntes = r.estado.faturasAnteriores?.[id]?.[chaveAntes] ?? 0;
+          if ((paraCentavos(campo("fatura")) ?? 0) === valorAntes) { novos.push(c); continue; }
+        }
         // O valor digitado é o da fatura aberta agora: grava no estado, pelo vencimento.
         // Total da fatura = compras lançadas no app + o que já tinha antes (o digitado).
         const fa = faturaAtual(c, hoje());
