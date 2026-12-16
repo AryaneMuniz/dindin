@@ -37,7 +37,9 @@ export function mediaDiaria({ estado, hoje }) {
 }
 
 /** Todos os acontecimentos futuros, cada um com data e valor (+ entra, − sai). */
-export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false }) {
+// comPagos: inclui também as contas e faturas já pagas (marcadas com pago: true), para a
+// lista "A pagar" poder mostrar e desmarcar. A conta do dinheiro NUNCA usa isso.
+export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false, comPagos = false }) {
   const eventos = [];
   const pagos = estado.pagos ?? {};
   const atual = pagamentoAtual(config.pagamentos, hoje);
@@ -70,10 +72,12 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false 
       // Ligada a um pagamento: é paga com o dinheiro dele. Sai no vencimento, se ele cair
       // antes do pagamento seguinte; senão (venceu antes), no dia em que o dinheiro cai.
       for (const p of pagamentosEntre([regra], inicio, ate)) {
-        if (pagos[`conta:${conta.id}:${chave(p.data)}`]) continue;
+        const id = `conta:${conta.id}:${chave(p.data)}`;
         const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), somarDias(p.data, 62))[0];
         const venc = proximoDiaDoMes(conta.dia, p.data);
-        add(seguinte && venc >= seguinte.data ? p.data : venc, "conta", conta.nome, -conta.valor);
+        const quando = seguinte && venc >= seguinte.data ? p.data : venc;
+        if (pagos[id]) { if (comPagos) add(quando, "conta", conta.nome, -pagos[id].valor, { id, pago: true }); continue; }
+        add(quando, "conta", conta.nome, -conta.valor, { id });
       }
     } else {
       // Sem ligação: sai no dia do vencimento, todo mês.
@@ -81,7 +85,11 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false 
       for (;;) {
         const d = diaNoMes(ano, mes, conta.dia);
         if (d > ate) break;
-        if (d >= inicio && !pagos[`conta:${conta.id}:${chave(d)}`]) add(d, "conta", conta.nome, -conta.valor);
+        const id = `conta:${conta.id}:${chave(d)}`;
+        if (d >= inicio) {
+          if (!pagos[id]) add(d, "conta", conta.nome, -conta.valor, { id });
+          else if (comPagos) add(d, "conta", conta.nome, -pagos[id].valor, { id, pago: true });
+        }
         if (++mes === 13) { mes = 1; ano++; }
       }
     }
@@ -90,9 +98,15 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false 
   // ---- faturas (as que ainda não foram pagas) ----
   for (const cartao of config.cartoes ?? []) {
     for (const [venc, total] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
-      if (!(total > 0) || pagos[`fatura:${cartao.id}:${venc}`]) continue;
+      const id = `fatura:${cartao.id}:${venc}`;
       const d = lerChave(venc);
-      if (d <= ate) add(d, "fatura", `Fatura ${cartao.nome}`, -total, { cartaoId: cartao.id, venc });
+      if (d > ate) continue;
+      const extra = { id, cartaoId: cartao.id, venc };
+      if (pagos[id]) {
+        if (comPagos && d >= inicio) add(d, "fatura", `Fatura ${cartao.nome}`, -pagos[id].valor, { ...extra, pago: true });
+        continue;
+      }
+      if (total > 0) add(d, "fatura", `Fatura ${cartao.nome}`, -total, extra);
     }
   }
 
@@ -186,6 +200,7 @@ export function podeGastar({ config, estado, hoje, gastoHoje = 0 }) {
     estourou: restaHoje < 0,
     noVermelho: melhor.sobra < 0,
     proximo: futuros[0],
+    horizonte: ate,              // até onde a conta olha (véspera do 3º pagamento)
   };
 }
 

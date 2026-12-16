@@ -162,3 +162,15 @@ test("pode gastar: o gasto de hoje não muda o valor por dia, só o que resta", 
   assert.equal(r.porDia, Math.floor(35000 / 15));
   assert.equal(r.restaHoje, r.porDia - 1000);
 });
+
+test("lista 'A pagar': conta ligada ao salário aparece antes do salário cair, com id para marcar", () => {
+  const cfg = { ...config, contasFixas: [...config.contasFixas, { id: "agua", nome: "Água", valor: 4000, dia: 5, pagamentoId: "sal" }] };
+  const ev = eventosFuturos({ config: cfg, estado: estadoBase(), hoje, ate: criarData(2027, 1, 28), comPagos: true });
+  const agua = ev.find((e) => e.nome === "Água");
+  assert.equal(agua.id, "conta:agua:2026-12-31");        // período do salário de 31/12
+  assert.equal(`${agua.data.getDate()}/${agua.data.getMonth() + 1}`, "5/1");
+  const alu = ev.find((e) => e.id === "conta:alu:2026-12-15");
+  assert.equal(alu.pago, true);                          // a já paga vem marcada
+  const semPagos = eventosFuturos({ config: cfg, estado: estadoBase(), hoje, ate: criarData(2027, 1, 28) });
+  assert.ok(!semPagos.some((e) => e.pago));              // a conta do dinheiro não vê as pagas
+});

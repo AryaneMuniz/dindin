@@ -3,7 +3,7 @@
 
 import { carregar, salvarConfig, salvarEstado } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
-import { podeGastar } from "./projecao.js";
+import { podeGastar, eventosFuturos } from "./projecao.js";
 import { listarCompromissos, entradasAReceber } from "./compromissos.js";
 import { marcarPago, desmarcarPago, receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
@@ -36,7 +36,15 @@ export function mostrarInicio(raiz, irPara) {
     return;
   }
   const proximo = r.proximo;
-  const compromissos = listarCompromissos({ config, estado, hoje: dataHoje, atual, proximo });
+  // "A pagar" = as mesmas contas e faturas que entram na conta do "pode gastar"
+  // (até o fim do horizonte), mais guardar/investir do período atual.
+  const contasEFaturas = eventosFuturos({ config, estado, hoje: dataHoje, ate: r.horizonte, contarAntes: true, comPagos: true })
+    .filter((e) => e.tipo === "conta" || e.tipo === "fatura")
+    .map((e) => ({ id: e.id, tipo: e.tipo, nome: e.nome, data: e.data, valor: -e.valor, pago: Boolean(e.pago),
+                   ...(e.tipo === "fatura" ? { cartaoId: e.cartaoId, venc: e.venc, total: -e.valor } : {}) }));
+  const metas = listarCompromissos({ config, estado, hoje: dataHoje, atual, proximo })
+    .filter((c) => c.tipo === "reserva" || c.tipo === "investir");
+  const compromissos = [...contasEFaturas, ...metas].sort((a, b) => a.data - b.data);
   const aPagar = compromissos.filter((c) => !c.pago);
   const pagas = compromissos.filter((c) => c.pago);
   const aReceber = entradasAReceber({ config, estado, hoje: dataHoje, proximo });
