@@ -516,3 +516,8 @@ body[data-ocultar] :is(.linha summary small, .menu-resumo.valor-oculto) { filter
 /* Lançar: sem a barra de abas, o Salvar fica grudado no pé da tela */
 body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos { bottom: max(12px, env(safe-area-inset-bottom)); }
 body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos .primario { flex: 1; }
+
+/* Ajustar saldo: "nesse saldo já entrou:" */
+.ajuste-recebidos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.ajuste-recebidos .check { flex-direction: row; align-items: center; gap: 10px; }
+.ajuste-recebidos .check span { flex: 1; }

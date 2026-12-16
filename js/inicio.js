@@ -2,16 +2,16 @@
 // Tela enxuta: o número grande, uma linha embaixo e a conta escondida em "ver a conta".
 
 import { carregar, salvarConfig, salvarEstado } from "./armazenamento.js";
-import { hoje, chave, pagamentoAtual } from "./datas.js";
+import { hoje, chave, pagamentoAtual, pagamentosEntre, somarDias } from "./datas.js";
 import { podeGastar, itensAPagar } from "./projecao.js";
 import { atalhos } from "./rapido.js";
 import { precisaBackup, baixarBackup } from "./armazenamento.js";
 import { entradasAReceber } from "./compromissos.js";
-import { receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
+import { receber, ajustarSaldo, ajustarComRecebidos, chaveRecebimento } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { gastoDoDia, removerLancamento, adicionarLancamento } from "./lancamentos.js";
 import { itemHtml } from "./gastos.js";
-import { esc, $, novoId, diaExtenso, diaCurto } from "./ui.js";
+import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
 
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
@@ -56,6 +56,21 @@ export function mostrarInicio(raiz, irPara) {
     if (!escondidos.has(k)) confirmar.push({ chave: k, tipo: "programada", nome: e.nome, data: e.dataObj, valor: e.valor, ref: e });
   }
   const futuras = aReceber.filter((e) => !e.vencida);
+
+  // Para o "ajustar saldo": o que pode JÁ estar dentro do saldo do banco sem ter sido
+  // confirmado (o "caiu?" de hoje, mesmo escondido) e pagamentos dos próximos 5 dias
+  // (às vezes o salário cai antes). Sem perguntar, o app somaria de novo.
+  const pendentes = [];
+  if (atual && !estado.recebidos[chaveRecebimento(atual)]) {
+    pendentes.push({ tipo: "pagamento", p: atual, nome: atual.regra.nome, data: atual.data, valor: atual.regra.valor ?? 0, marcado: true });
+  }
+  for (const e of aReceber.filter((x) => x.vencida)) {
+    pendentes.push({ tipo: "programada", e, nome: e.nome, data: e.dataObj, valor: e.valor, marcado: true });
+  }
+  for (const p of pagamentosEntre(config.pagamentos, somarDias(dataHoje, 1), somarDias(dataHoje, 5))) {
+    if (estado.recebidos[chaveRecebimento(p)] || !(p.regra.valor > 0)) continue;
+    pendentes.push({ tipo: "pagamento", p, nome: p.regra.nome, data: p.data, valor: p.regra.valor, marcado: false, antes: true });
+  }
 
   const ate = diaCurto.format(r.ate);
   let rotulo, valor, situacao, linha;
@@ -294,7 +309,28 @@ export function mostrarInicio(raiz, irPara) {
     }
     if (form === "ajustar") {
       const v = paraCentavos(campo);
-      if (v != null) salvarEAtualizar({ estado: ajustarSaldo({ estado, valor: v, hoje: dataHoje }) });
+      if (v == null) return;
+      if (!pendentes.length) return salvarEAtualizar({ estado: ajustarSaldo({ estado, valor: v, hoje: dataHoje }) });
+      // Tem pagamento sem confirmar: pergunta o que já está nesse saldo antes de salvar.
+      e.target.dataset.form = "ajustar-recebidos";
+      e.target.dataset.valor = v;
+      e.target.className = "ajuste-recebidos";
+      e.target.innerHTML = `
+        <p>Nesse saldo de <strong>${reais(v)}</strong> já entrou:</p>
+        ${pendentes.map((x, i) => `
+        <label class="check"><input type="checkbox" data-pend="${i}"${x.marcado ? " checked" : ""}>
+          <span>${esc(x.nome)} <small>${x.antes ? "previsto para " : ""}${diaCurto.format(x.data)}</small></span>
+          <strong>${reais(x.valor)}</strong></label>`).join("")}
+        <button class="primario">Salvar</button>`;
+      return;
+    }
+    if (form === "ajustar-recebidos") {
+      const marcados = $$("[data-pend]", e.target).filter((c) => c.checked).map((c) => pendentes[Number(c.dataset.pend)]);
+      return salvarEAtualizar({ estado: ajustarComRecebidos({
+        estado, valor: Number(e.target.dataset.valor), hoje: dataHoje, novoId,
+        pagamentos: marcados.filter((x) => x.tipo === "pagamento").map((x) => x.p),
+        programadas: marcados.filter((x) => x.tipo === "programada").map((x) => x.e),
+      }) });
     }
     if (form === "outro-dia" && campo) {
       // Guarda "este mês caiu em outro dia" na regra: chave = data calculada original.

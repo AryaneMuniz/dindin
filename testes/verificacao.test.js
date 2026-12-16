@@ -112,3 +112,38 @@ test("limite seguro do Futuro: gastando ele, o menor saldo fica em zero (e 1 cen
   assert.ok(projetar({ config, estado, hoje, ate, gastoDiario: x }).menor >= 0);
   assert.ok(projetar({ config, estado, hoje, ate, gastoDiario: x + 1 }).menor < 0);
 });
+
+test("ajustar saldo com o salário dentro: não conta o salário duas vezes", async () => {
+  const { ajustarComRecebidos, receber } = await import("../js/acoes.js");
+  const config = { pagamentos: [sal, adi], cartoes: [], metas: {}, contasFixas: [] };
+  const hoje = criarData(2027, 1, 5); // dia do Salário (05/01, terça)
+  const est = vazio({ saldo: { valor: 50000, em: "2027-01-04" }, recebidos: { "adi:2026-12-18": { valor: 1, em: "2026-12-18" } } });
+  const atual = pagamentoAtual(config.pagamentos, hoje);
+  // banco mostra 3.500 (500 de antes + 3.000 do salário)
+  const certo = pode(config, receber({ estado: est, pagamento: atual, valor: 300000, hoje }), hoje);
+  const ajustado = ajustarComRecebidos({ estado: est, valor: 350000, hoje, pagamentos: [atual], novoId: () => "x" });
+  assert.equal(pode(config, ajustado, hoje).porDia, certo.porDia);
+  assert.equal(ajustado.saldo.valor, 350000);
+});
+
+test("salário que caiu antes do dia: marcado no ajuste, não entra de novo no dia", async () => {
+  const { ajustarComRecebidos } = await import("../js/acoes.js");
+  const config = { pagamentos: [sal, adi], cartoes: [], metas: {}, contasFixas: [] };
+  const hoje = criarData(2027, 1, 4); // salário previsto para 05/01, caiu dia 04
+  const est = vazio({ saldo: { valor: 50000, em: "2027-01-04" }, recebidos: { "adi:2026-12-18": { valor: 1, em: "2026-12-18" } } });
+  const proximo = pagamentosEntre(config.pagamentos, criarData(2027, 1, 5), criarData(2027, 1, 5))[0];
+  const ajustado = ajustarComRecebidos({ estado: est, valor: 350000, hoje, pagamentos: [proximo], novoId: () => "x" });
+  const entradas = eventosFuturos({ config, estado: ajustado, hoje, ate: criarData(2027, 1, 31) }).filter((e) => e.tipo === "entrada");
+  assert.deepEqual(entradas.map((e) => [chave(e.data), e.nome]), [["2027-01-20", "Adiantamento"]]);
+  // e no dia 05 o "caiu?" não aparece: já está recebido
+  assert.ok(ajustado.recebidos[`sal:2027-01-05`]);
+});
+
+test("ajustar com entrada programada dentro: vira lançamento e o saldo fica o digitado", async () => {
+  const { ajustarComRecebidos } = await import("../js/acoes.js");
+  const a = ajustarComRecebidos({ estado: vazio(), valor: 260000, hoje: criarData(2026, 12, 18),
+    programadas: [{ id: "p13", nome: "13º", valor: 60000 }], novoId: () => "l1" });
+  assert.equal(a.saldo.valor, 260000);
+  assert.equal(a.recebidos["prog:p13"].valor, 60000);
+  assert.equal(a.lancamentos[0].origem, "prog:p13");
+});

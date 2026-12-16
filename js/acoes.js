@@ -88,6 +88,30 @@ export function ajustarSaldo({ estado, valor, hoje }) {
 }
 
 /**
+ * "Ajustar saldo" quando algum pagamento ainda não foi confirmado: o saldo do banco
+ * pode JÁ ter o salário dentro. Os que a pessoa marcar como "já entrou" ficam recebidos
+ * (sem somar de novo) e o saldo vira exatamente o digitado. Serve também para o
+ * pagamento que caiu ANTES do dia (ele não entra de novo quando o dia chegar).
+ * @param pagamentos  pagamentos ({data, original, regra}) que já estão nesse saldo
+ * @param programadas entradas programadas ({id, nome, valor}) que já estão nesse saldo
+ */
+export function ajustarComRecebidos({ estado, valor, hoje, pagamentos = [], programadas = [], novoId }) {
+  const est = structuredClone(estado);
+  const k = chave(hoje);
+  for (const p of pagamentos) {
+    est.recebidos[chaveRecebimento(p)] = { valor: p.regra.valor ?? 0, em: k, noAjuste: true };
+  }
+  for (const e of programadas) {
+    // vira lançamento de entrada (aparece no resumo do mês), como no "caiu?"
+    est.lancamentos.push({ id: novoId(), tipo: "entrada", data: k, valor: e.valor, descricao: e.nome,
+                           origem: `prog:${e.id}`, criadoEm: new Date().toISOString() });
+    est.recebidos[`prog:${e.id}`] = { valor: e.valor, em: k };
+  }
+  est.saldo = { valor, em: k };
+  return est;
+}
+
+/**
  * Valor "de antes do app" numa fatura de qualquer mês (as parcelas que a pessoa já
  * sabia, como na planilha). O total da fatura = compras do app + esse valor, então
  * trocamos só a parte antiga e mantemos as compras do app.

@@ -76,6 +76,7 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
     add(atual.data, "entrada", atual.regra.nome, atual.regra.valor ?? 0, { aConfirmar: true });
   }
   for (const p of pagamentosEntre(config.pagamentos, somarDias(hoje, 1), ate)) {
+    if (estado.recebidos?.[chaveRecebimento(p)]) continue; // caiu antes do dia: já está no saldo
     if ((p.regra.valor ?? 0) > 0) add(p.data, "entrada", p.regra.nome, p.regra.valor);
   }
 
