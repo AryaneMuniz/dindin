@@ -59,8 +59,16 @@ export function mostrarAssistente(raiz, aoTerminar) {
           ${!s.obrigatoria && !ultimo ? '<button type="button" class="link" data-nav="pular">Pular</button>' : ""}
           <button type="submit" class="primario">${ultimo ? "Começar ✨" : "Próximo"}</button>
         </div>
-      </form>`;
-    $("input, select, textarea", raiz)?.focus();
+      </form>
+      ${passo === 0 ? `
+      <section class="secao restaurar">
+        <h2>Já usava o dindin?</h2>
+        <p class="ajuda">Reinstalou ou trocou de celular? Restaure o backup (o arquivo <strong>dindin-backup-….json</strong> que você baixou em ⚙️ Configurações) e pule toda a configuração.</p>
+        <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-restaurar hidden></label>
+        <p class="erro" data-erro-backup hidden></p>
+      </section>` : ""}`;
+    // No 1º passo não abre o teclado sozinho: assim o "Restaurar backup" fica à vista.
+    if (passo > 0) $("input, select, textarea", raiz)?.focus();
   }
 
   ligarEventos(raiz, rascunho);
@@ -68,6 +76,18 @@ export function mostrarAssistente(raiz, aoTerminar) {
     const nav = e.target.closest("[data-nav]")?.dataset.nav;
     if (nav === "voltar") { passo--; desenhar(); }
     if (nav === "pular") { passo++; desenhar(); }
+  };
+  // Restaurar backup direto na configuração inicial: grava tudo e vai para a tela principal.
+  raiz.onchange = async (e) => {
+    if (!("restaurar" in e.target.dataset) || !e.target.files[0]) return;
+    try {
+      importar(JSON.parse(await e.target.files[0].text()));
+      aoTerminar();
+    } catch (erro) {
+      const caixa = $("[data-erro-backup]", raiz);
+      caixa.textContent = erro.message.startsWith("Esse") ? erro.message : "Não consegui ler esse arquivo.";
+      caixa.hidden = false;
+    }
   };
   raiz.onsubmit = (e) => {
     e.preventDefault();

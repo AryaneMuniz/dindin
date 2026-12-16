@@ -297,3 +297,7 @@ input[type="date"] {
 }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 label, .linha { min-width: 0; }
+
+/* "Já usava o dindin?" na configuração inicial */
+.restaurar { border: 1px dashed var(--borda); background: transparent; }
+.restaurar .botao { align-self: flex-start; }
