@@ -624,3 +624,80 @@ details.linha[open] > .campos { animation: entra .22s ease; }
 .so-dividir { display: flex; flex-direction: column; gap: 10px; }
 .sequencia { margin: 8px 0 0; font-size: .9rem; color: var(--ok); display: inline-flex; align-items: center; gap: 6px; }
 .resultado-extrato { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+
+/* ---------- Layout mais arrumado (16/12) ----------
+   Ideia: menos caixas, uma hierarquia só em todas as telas.
+   1) Título da tela grande  2) um número-resumo solto  3) listas em UMA caixa,
+   separadas por subtítulos pequenos (em vez de uma caixa por grupo). */
+.titulo-tela { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; }
+.topo { margin-bottom: -4px; }
+main { gap: 14px; }
+
+/* caixas mais enxutas */
+.bloco, .secao { padding: 14px 16px; gap: 8px; }
+.cartao { padding: 22px 20px 18px; }
+
+/* título de seção dentro da caixa: pequeno, discreto (não compete com os valores) */
+.bloco > h2, .bloco > .linha-topo > h2, .sub h2 {
+  font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--apagado); margin: 0;
+}
+.bloco > h2 small, .bloco > .linha-topo > h2 small, .sub h2 small { text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+.bloco > .linha-topo > strong, .sub > strong { font-size: 0.9rem; }
+.grupo-atrasado .linha-topo > h2 { color: var(--perigo); }
+
+/* lista com subtítulos (contas por pagamento, faturas por mês, gastos por dia) */
+.sub { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.lista > ul + .sub { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.lista .compromissos label, .lista .lancamentos li { padding: 9px 0; }
+
+/* número-resumo solto no topo da tela (sem caixa em volta) */
+.resumo-topo { display: flex; flex-direction: column; gap: 0; padding: 2px 4px; }
+.resumo-topo > span { color: var(--apagado); font-size: 0.9rem; }
+.resumo-topo > strong { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.resumo-topo > small { font-size: 0.85rem; }
+.bloco > .resumo-topo { padding: 0 0 6px; }
+
+/* o número animado herda a cor de onde está (antes ficava cinza dentro de .linha-bloco) */
+.linha-bloco [data-anima] { color: inherit; }
+
+/* Hoje: saldo / gastei / reserva dentro do cartão grande */
+.mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.mini-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; background: none; padding: 0; text-align: left; color: var(--texto); font: inherit; border-radius: 0; }
+.mini-item > span { color: var(--apagado); font-size: 0.78rem; }
+.mini-item > strong { font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.mini-item > span::after { content: " ›"; color: var(--ok); }
+.mini-item .progresso { height: 4px; margin-top: 4px; }
+.cartao [data-form="ajustar"] { margin-top: 12px; }
+.cartao .linha-topo { margin-top: 2px; }
+
+/* Hoje: avisos numa caixa só, a cor fica só no ícone */
+.atencao { padding: 6px 16px; }
+.atencao .avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.atencao .avisos > li { padding: 10px 0; }
+.atencao .avisos > li + li { border-top: 1px solid var(--borda); }
+.atencao .aviso-linha { display: flex; align-items: center; gap: 10px; width: 100%; }
+.atencao .aviso-linha .ic { width: 20px; height: 20px; color: var(--apagado); margin: 0; }
+.atencao li.perto .ic { color: var(--alerta); }
+.atencao li.urgente .ic, .atencao li.urgente .nome { color: var(--perigo); }
+.atencao button.ir { flex: 1; min-width: 0; gap: 10px; }
+.atencao .aviso-linha > .nome, .atencao button.ir .nome { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.atencao .nome small { color: var(--apagado); font-size: 0.8rem; }
+.atencao .aviso-linha > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.atencao > .link { align-self: flex-start; margin-bottom: 6px; }
+.atencao .pergunta { margin: 8px 0 0; }
+
+/* Gastos: setas do mês sem caixa */
+.mes { justify-content: center; gap: 6px; }
+.mes button { background: none; border: none; color: var(--ok); font-size: 1.6rem; line-height: 1; padding: 4px 16px; }
+.mes .nome-mes { min-width: 11em; text-align: center; }
+.linha-topo > span:has(> [data-acao="ano"]) { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Lançar: botões de categoria menores (cabe tudo sem ocupar meia tela) */
+.chips { gap: 6px; }
+.chips span { padding: 8px 13px; font-size: 0.9rem; }
+.segmentado span { padding: 9px 14px; }
+
+/* listas: um respiro igual em todo canto */
+.lancamentos li, .compromissos label { min-height: 48px; }
+.atencao .aviso-linha > span:not(.nome) { flex: none; white-space: nowrap; font-weight: 700; }

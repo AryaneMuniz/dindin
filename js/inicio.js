@@ -177,6 +177,16 @@ export function mostrarInicio(raiz, irPara) {
         <button type="button" class="link pequeno" data-acao="conta" aria-expanded="${verConta}">${verConta ? "fechar" : "ver a conta"}</button>
       </div>
       ${seguidos >= 2 ? `<p class="sequencia">${icone("chama")} ${seguidos} dias dentro do combinado</p>` : ""}
+      <div class="mini">
+        <button type="button" class="mini-item" data-abrir="ajustar" aria-label="Ajustar saldo"><span>Saldo</span><strong>${numero("saldo", estado.saldo.valor)}</strong></button>
+        ${gastoHoje ? `<div class="mini-item"><span>Gastei hoje</span><strong>${reais(gastoHoje)}</strong></div>` : ""}
+        ${reservaAlvo > 0 ? `<div class="mini-item"><span>Reserva</span><strong>${numero("reserva", estado.reserva ?? 0)}</strong>
+          <div class="progresso">${barra("reserva", ((estado.reserva ?? 0) / reservaAlvo) * 100)}</div></div>` : ""}
+      </div>
+      <form class="inline" data-form="ajustar" hidden>
+        <input name="valor" inputmode="decimal" value="${paraCampo(estado.saldo.valor)}" aria-label="Saldo do banco">
+        <button class="primario">Salvar</button>
+      </form>
       ${verConta ? contaHtml() : ""}
     </section>
 
@@ -185,48 +195,27 @@ export function mostrarInicio(raiz, irPara) {
       ${rapidos.map((a, i) => `<button type="button" class="chip" data-rapido="${i}">${esc(a.nome)} <strong>${reais(a.dados.valor)}</strong></button>`).join("")}
     </div>` : ""}
 
-    ${lembrar.length ? `
-    <section class="lembrete${lembrar.some((c) => c.atrasado) ? " urgente" : ""}">
+    ${lembrar.length || limites.length || lembrarBackup ? `
+    <section class="bloco atencao">
       <ul class="avisos">${lembrar.slice(0, 3).map((c, i) => `
-        <li>
+        <li class="${c.atrasado ? "urgente" : "perto"}">
           <div class="aviso-linha">
-            <button type="button" class="ir" data-ir="${i}">${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)}</button>
+            <button type="button" class="ir" data-ir="${i}">${icone(c.atrasado ? "alerta" : "relogio")}
+              <span class="nome">${esc(c.nome)}<small>${quando(c)}</small></span></button>
             <strong>${reais(c.total ?? c.valor)}</strong>
             ${pagandoAviso === c.id ? "" : `<button type="button" class="paguei" data-paguei="${i}">paguei</button>`}
           </div>
           ${pagandoAviso === c.id ? perguntaHtml(c, i) : ""}
-        </li>`).join("")}</ul>
+        </li>`).join("")}${limites.map((a) => `
+        <li class="${a.passou ? "urgente" : "perto"}"><button type="button" class="ir aviso-linha" data-ir-cat="${esc(a.categoria)}">
+          ${icone("alerta")}<span class="nome">${esc(a.categoria)}<small>limite do mês</small></span>
+          <span class="${a.passou ? "negativo" : ""}">${a.passou ? `passou ${reais(a.gasto - a.limite)}` : `${Math.round(a.uso * 100)}%`}</span>
+        </button></li>`).join("")}${lembrarBackup ? `
+        <li><div class="aviso-linha">${icone("baixar")}<span class="nome">Backup<small>faz tempo</small></span>
+          <button type="button" class="paguei" data-acao="backup">baixar</button>
+          <button type="button" class="link pequeno" data-acao="backup-depois">depois</button></div></li>` : ""}</ul>
       ${lembrar.length > 3 ? `<button type="button" class="link pequeno" data-nav="pagar">+ ${lembrar.length - 3} · ver todas</button>` : ""}
     </section>` : ""}
-
-    ${limites.length ? `
-    <section class="lembrete limites">
-      <ul class="avisos">${limites.map((a) => `
-        <li><button type="button" class="ir aviso-linha" data-ir-cat="${esc(a.categoria)}">
-          <span>${icone("alerta")} ${esc(a.categoria)}</span>
-          <span class="${a.passou ? "negativo" : ""}">${a.passou ? `passou ${reais(a.gasto - a.limite)}` : `${Math.round(a.uso * 100)}% do limite`}</span>
-        </button></li>`).join("")}</ul>
-    </section>` : ""}
-
-    ${lembrarBackup ? `
-    <section class="lembrete backup">
-      <span>${icone("baixar")} Faz tempo sem backup.</span>
-      <span><button type="button" class="link pequeno" data-acao="backup">baixar</button>
-        <button type="button" class="link pequeno" data-acao="backup-depois">depois</button></span>
-    </section>` : ""}
-
-    <section class="bloco">
-      <div class="linha-bloco"><span>Saldo</span>
-        <span><strong>${numero("saldo", estado.saldo.valor)}</strong> <button type="button" class="link pequeno" data-abrir="ajustar">ajustar</button></span></div>
-      <form class="inline" data-form="ajustar" hidden>
-        <input name="valor" inputmode="decimal" value="${paraCampo(estado.saldo.valor)}" aria-label="Saldo do banco">
-        <button class="primario">Salvar</button>
-      </form>
-      ${gastoHoje ? `<div class="linha-bloco"><span>Gastei hoje</span><strong>${reais(gastoHoje)}</strong></div>` : ""}
-      ${reservaAlvo > 0 ? `
-      <div class="linha-bloco"><span>Reserva</span><strong>${numero("reserva", estado.reserva ?? 0)} <small>de ${reais(reservaAlvo)}</small></strong></div>
-      <div class="progresso">${barra("reserva", ((estado.reserva ?? 0) / reservaAlvo) * 100)}</div>` : ""}
-    </section>
 
     ${deHoje.length ? `
     <section class="bloco">

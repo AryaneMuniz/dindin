@@ -50,9 +50,7 @@ export function mostrarFaturas(raiz) {
     ${seletorPagar("faturas")}
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
-    <section class="bloco">
-      <div class="linha-bloco"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong></div>
-    </section>`}
+    <div class="resumo-topo"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong></div>`}
 
     ${preso.length ? `
     <section class="bloco">
@@ -67,15 +65,15 @@ export function mostrarFaturas(raiz) {
       ${preso.length > 6 ? `<p class="pequeno apagado">e mais ${preso.length - 6} ${preso.length - 6 === 1 ? "mês" : "meses"}, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</p>` : ""}
     </section>` : ""}
 
-    ${[...porMes].map(([m, faturas]) => {
+    ${porMes.size ? `
+    <section class="bloco lista">${[...porMes].map(([m, faturas]) => {
       const [a, mm] = m.split("-").map(Number);
       const total = faturas.reduce((s, f) => s + f.total, 0);
       return `
-    <section class="bloco">
-      <div class="linha-topo"><h2 class="nome-mes">${nomeMes.format(new Date(a, mm - 1, 1))}</h2><strong>${reais(total)}</strong></div>
-      <ul class="faturas">${faturas.map((f) => faturaHtml(f)).join("")}</ul>
-    </section>`;
+      <div class="sub"><h2 class="nome-mes">${nomeMes.format(new Date(a, mm - 1, 1))}</h2>${faturas.length > 1 ? `<strong>${reais(total)}</strong>` : ""}</div>
+      <ul class="faturas">${faturas.map((f) => faturaHtml(f)).join("")}</ul>`;
     }).join("")}
+    </section>` : ""}
 
     ${temCartao && porMes.size === 0 ? '<p class="bloco apagado pequeno">Nenhuma fatura ainda. Compras no crédito aparecem aqui sozinhas.</p>' : ""}
     ${escondidas ? `<button type="button" class="link" data-acao="ver-pagas">ver ${escondidas} fatura${escondidas > 1 ? "s" : ""} paga${escondidas > 1 ? "s" : ""} de meses anteriores</button>` : ""}

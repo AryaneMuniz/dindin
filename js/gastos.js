@@ -81,30 +81,8 @@ export function mostrarGastos(raiz, irPara) {
     </div>
 
     <section class="bloco">
-      <div class="linha-topo"><h2>Resumo do mês</h2>
-        <span><button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button>
-          <button type="button" class="olho" data-acao="compartilhar" aria-label="Compartilhar o resumo">${icone("compartilhar")}</button></span></div>
-      <div class="linha-bloco"><span>Entrou</span><strong class="positivo">${reais(res.entradas)}</strong></div>
-      <div class="linha-bloco"><span>Débito / Pix</span><strong>${reais(res.diaADia)}</strong></div>
-      <div class="linha-bloco"><span>Contas pagas</span><strong>${reais(res.contas)}</strong></div>
-      <div class="linha-bloco"><span>Faturas pagas</span><strong>${reais(res.faturas)}</strong></div>
-      ${res.credito ? `<div class="linha-bloco"><span>Compras no crédito <small>(saem na fatura)</small></span><strong class="apagado">${reais(res.credito)}</strong></div>` : ""}
-      <div class="linha-bloco"><span>Guardei / investi</span><strong>${reais(res.guardado)}</strong></div>
-      <div class="linha-bloco total"><span>Economia</span><strong>${pct(res.economia)}</strong></div>
-      ${doAno ? `
-      <table class="extrato ano">
-        <thead><tr><th>Mês</th><th>Entrou</th><th>Guardei</th><th>%</th></tr></thead>
-        <tbody>${doAno.meses.map((m, i) => `
-          <tr class="${m.anoMes === mesVisto ? "atual" : ""}"><td>${nomeMesCurto.format(new Date(ano, i, 1)).replace(".", "")}</td>
-            <td>${m.entradas ? reais(m.entradas) : "—"}</td><td>${m.guardado ? reais(m.guardado) : "—"}</td><td>${pct(m.economia)}</td></tr>`).join("")}
-          <tr class="total"><td>Total</td><td>${reais(doAno.total.entradas)}</td><td>${reais(doAno.total.guardado)}</td><td>${pct(doAno.total.economia)}</td></tr>
-        </tbody>
-      </table>` : ""}
-    </section>
-
-    <section class="bloco">
-      <div class="linha-bloco"><span>Total gasto</span><strong>${numero(`gastos:${mesVisto}`, total)}</strong></div>
-      ${gastos.length ? `<div class="linha-bloco"><span>No crédito</span><strong>${noCredito.length} de ${gastos.length} compras · ${reais(noCredito.reduce((s, l) => s + l.valor, 0))}</strong></div>` : ""}
+      <div class="resumo-topo"><span>Gastei no mês</span><strong>${numero(`gastos:${mesVisto}`, total)}</strong>
+        ${noCredito.length ? `<small>${reais(noCredito.reduce((s, l) => s + l.valor, 0))} no crédito</small>` : ""}</div>
       ${categorias.map(([cat, v]) => {
         const lim = limites[cat];
         const uso = lim ? v / lim : null;
@@ -126,6 +104,30 @@ export function mostrarGastos(raiz, irPara) {
       ${gastos.length ? "" : '<p class="apagado pequeno">Nenhum gasto lançado neste mês.</p>'}
     </section>
 
+    <section class="bloco">
+      <div class="linha-topo"><h2>Resumo do mês</h2>
+        <span><button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button>
+          <button type="button" class="olho" data-acao="compartilhar" aria-label="Compartilhar o resumo">${icone("compartilhar")}</button></span></div>
+      <div class="linha-bloco"><span>Entrou</span><strong class="positivo">${reais(res.entradas)}</strong></div>
+      <div class="linha-bloco"><span>Débito / Pix</span><strong>${reais(res.diaADia)}</strong></div>
+      ${res.contas ? `<div class="linha-bloco"><span>Contas pagas</span><strong>${reais(res.contas)}</strong></div>` : ""}
+      ${res.faturas ? `<div class="linha-bloco"><span>Faturas pagas</span><strong>${reais(res.faturas)}</strong></div>` : ""}
+      ${res.credito ? `<div class="linha-bloco"><span>Compras no crédito <small>(saem na fatura)</small></span><strong class="apagado">${reais(res.credito)}</strong></div>` : ""}
+      ${res.guardado ? `<div class="linha-bloco"><span>Guardei / investi</span><strong>${reais(res.guardado)}</strong></div>` : ""}
+      <div class="linha-bloco total"><span>Economia</span><strong>${pct(res.economia)}</strong></div>
+      ${doAno ? `
+      <table class="extrato ano">
+        <thead><tr><th>Mês</th><th>Entrou</th><th>Guardei</th><th>%</th></tr></thead>
+        <tbody>${doAno.meses.map((m, i) => `
+          <tr class="${m.anoMes === mesVisto ? "atual" : ""}"><td>${nomeMesCurto.format(new Date(ano, i, 1)).replace(".", "")}</td>
+            <td>${m.entradas ? reais(m.entradas) : "—"}</td><td>${m.guardado ? reais(m.guardado) : "—"}</td><td>${pct(m.economia)}</td></tr>`).join("")}
+          <tr class="total"><td>Total</td><td>${reais(doAno.total.entradas)}</td><td>${reais(doAno.total.guardado)}</td><td>${pct(doAno.total.economia)}</td></tr>
+        </tbody>
+      </table>` : ""}
+    </section>
+
+    
+
     <form class="busca" data-form="busca" role="search">
       <input name="busca" type="search" placeholder="Buscar em todos os meses" value="${esc(busca)}" aria-label="Buscar lançamentos" autocomplete="off">
     </form>
@@ -135,11 +137,11 @@ export function mostrarGastos(raiz, irPara) {
       <div class="linha-topo"><h2>${achados.length} encontrado${achados.length === 1 ? "" : "s"}</h2>
         <strong>${reais(achados.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.valor, 0))}</strong></div>
       <ul class="lancamentos">${achados.map((l) => itemHtml(l, cartoes, true)).join("")}</ul>
-    </section>` : (editandoLimite ? `<p class="filtro pequeno">Só ${esc(editandoLimite)} · <button type="button" class="link pequeno" data-limite="${esc(editandoLimite)}">ver tudo</button></p>` : "") + [...porDia].map(([data, itens]) => `
-    <section class="bloco">
-      <h2 class="dia">${diaSemana.format(lerChave(data))}</h2>
-      <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>
-    </section>`).join("")}`;
+    </section>` : (editandoLimite ? `<p class="filtro pequeno">Só ${esc(editandoLimite)} · <button type="button" class="link pequeno" data-limite="${esc(editandoLimite)}">ver tudo</button></p>` : "") + (porDia.size ? `
+    <section class="bloco lista">${[...porDia].map(([data, itens]) => `
+      <div class="sub"><h2 class="dia">${diaSemana.format(lerChave(data))}</h2></div>
+      <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>`).join("")}
+    </section>` : "")}`;
 
   if (foco) destacar($(".categoria.ativa", raiz));
 

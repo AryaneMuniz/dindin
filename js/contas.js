@@ -43,21 +43,24 @@ export function mostrarContas(raiz) {
         </li>`;
   };
 
+  /** Um grupo de contas (o que sai de um pagamento). Dentro da lista vira só um subtítulo. */
+  const grupoHtml = (g, sub = false) => `
+    ${sub ? '<div class="sub">' : `<section class="bloco grupo-atrasado"><div class="linha-topo">`}
+        <h2>${g.atrasadas ? `${icone("alerta")} Atrasadas` : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
+        <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${numero(`grupo:${g.atrasadas ? "atrasadas" : g.pagamento.data.getTime()}`, g.falta)}` : "tudo pago"}</strong>
+      </div>
+      <ul class="compromissos">${[...g.itens].sort((a, b) => a.pago - b.pago).map(linha).join("")}</ul>
+    ${sub ? "" : "</section>"}`;
+
   raiz.innerHTML = `
     ${seletorPagar("contas")}
 
-    <section class="bloco">
-      <div class="linha-bloco"><span>Falta pagar até ${diaCurto.format(r.horizonte)}</span><strong>${numero("contas-falta", falta)}</strong></div>
-    </section>
+    <div class="resumo-topo"><span>Falta pagar até ${diaCurto.format(r.horizonte)}</span><strong>${numero("contas-falta", falta)}</strong></div>
 
-    ${grupos.map((g) => `
-    <section class="bloco${g.atrasadas ? " grupo-atrasado" : ""}">
-      <div class="linha-topo">
-        <h2>${g.atrasadas ? `${icone("alerta")} Atrasadas` : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
-        <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${numero(`grupo:${g.atrasadas ? "atrasadas" : g.pagamento.data.getTime()}`, g.falta)}` : "tudo pago ✓"}</strong>
-      </div>
-      <ul class="compromissos">${[...g.itens].sort((a, b) => a.pago - b.pago).map(linha).join("")}</ul>
-    </section>`).join("")}
+    ${grupos.filter((g) => g.atrasadas).map((g) => grupoHtml(g)).join("")}
+    ${grupos.some((g) => !g.atrasadas) ? `
+    <section class="bloco lista">${grupos.filter((g) => !g.atrasadas).map((g) => grupoHtml(g, true)).join("")}
+    </section>` : ""}
 
     ${grupos.length ? "" : '<p class="bloco apagado pequeno">Nenhuma conta cadastrada. Cadastre em Ajustes → Contas fixas.</p>'}
     ${(config.contasFixas ?? []).length || (config.cartoes ?? []).length

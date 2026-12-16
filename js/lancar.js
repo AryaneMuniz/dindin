@@ -83,7 +83,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         <datalist id="pessoas">${[...new Set((estado.devem ?? []).map((d) => d.pessoa))].map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
       </div>`}
 
-      <label>Descrição <small>(opcional)</small><input name="descricao" placeholder="Ex.: padaria" autocomplete="off" list="descricoes"></label>
+      <label>Descrição<input name="descricao" placeholder="Ex.: padaria" autocomplete="off" list="descricoes"></label>
       <datalist id="descricoes">${descricoesFrequentes(estado.lancamentos).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
       <label>Data<input name="data" type="date" value="${chave(hoje())}"></label>
 
