@@ -77,7 +77,7 @@ export function mostrarFaturas(raiz) {
       <li class="fatura" data-situacao="${f.situacao}">
         <button type="button" class="cabeca" data-abrir="${esc(k)}" aria-expanded="${aberta}">
           <span class="nome">${esc(f.cartao.nome)}
-            <small>vence ${diaCurto.format(f.data)} · ${f.situacao === "aberta" ? `fecha ${diaCurto.format(f.fecha)}` : f.situacao === "paga" ? `paga em ${diaCurto.format(lerChave(f.pago.em))}` : f.situacao === "fechada" ? `fechou ${diaCurto.format(f.fecha)}` : "venceu!"}</small></span>
+            <small>vence ${diaCurto.format(f.data)} · ${f.situacao === "aberta" ? `fecha ${diaCurto.format(f.fecha)}` : f.situacao === "paga" ? `paga em ${diaCurto.format(lerChave(f.pago.em))}` : f.situacao === "fechada" ? `fechou ${diaCurto.format(f.fecha)}` : "venceu!"}${f.jaPago ? ` · já pagou ${reais(f.jaPago)}` : ""}</small></span>
           <span class="selo">${SITUACAO[f.situacao]}</span>
           <strong>${reais(f.total)}</strong>
         </button>

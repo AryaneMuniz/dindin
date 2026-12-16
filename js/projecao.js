@@ -13,6 +13,7 @@
 
 import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
+import { faturaAtual } from "./cartoes.js";
 
 const maior = (a, b) => (a > b ? a : b);
 
@@ -33,7 +34,12 @@ export function mediaDiaria({ estado, hoje }) {
   const total = estado.lancamentos
     .filter((l) => l.tipo === "gasto" && l.data >= de && l.data <= ate)
     .reduce((s, l) => s + l.valor, 0);
-  return Math.round(total / 30);
+  // Divide pelos dias em que o app foi usado (no máximo 30). Com menos de 7 dias
+  // a média ainda não diz nada: devolve 0 (sem sugestão).
+  const usaDesde = estado.usaDesde && estado.usaDesde > de ? lerChave(estado.usaDesde) : somarDias(hoje, -29);
+  const dias = Math.round((hoje - usaDesde) / 86400000) + 1;
+  if (dias < 7) return 0;
+  return Math.round(total / Math.min(30, dias));
 }
 
 /** Todos os acontecimentos futuros, cada um com data e valor (+ entra, − sai). */
@@ -50,8 +56,20 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
   const desde = pagamentoAtual(config.pagamentos, comecou)?.data ?? comecou;
   const inicioContas = desde < inicio ? desde : inicio;
   // data = quando pesa (nunca antes de hoje); original = o dia certo dela.
-  const add = (data, tipo, nome, valor, extra = {}) =>
-    eventos.push({ data: maior(data, hoje), original: data, tipo, nome, valor, ...extra, atrasado: data < hoje });
+  // vence: o dia do vencimento, quando é diferente do dia em que pesa (conta ligada a um
+  // pagamento pesa no dia do pagamento, mas só está "atrasada" depois do vencimento).
+  const add = (data, tipo, nome, valor, { vence = data, ...extra } = {}) =>
+    eventos.push({ data: maior(data, hoje), original: vence, tipo, nome, valor, ...extra, atrasado: vence < hoje });
+  // Ligado a um pagamento: pesa no dia em que o dinheiro dele cai (o último antes do
+  // vencimento), se o vencimento for depois do pagamento seguinte; senão, no vencimento.
+  const pesaQuando = (regra, venc) => {
+    const p = pagamentoAtual([regra], venc);
+    if (!p) return venc;
+    const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), venc)[0];
+    return seguinte ? p.data : venc;
+  };
+  // Conta cadastrada depois: os vencimentos de antes do cadastro não contam.
+  const valeDesde = (conta) => (conta.desde ? lerChave(conta.desde) : null);
 
   // ---- pagamentos ----
   if (atual && !estado.recebidos?.[chaveRecebimento(atual)]) {
@@ -77,13 +95,25 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
     if (regra) {
       // Ligada a um pagamento: é paga com o dinheiro dele. Sai no vencimento, se ele cair
       // antes do pagamento seguinte; senão (venceu antes), no dia em que o dinheiro cai.
+      // Um vencimento por mês (mesmo que o pagamento seja semanal): cada um é pago
+      // pelo pagamento da regra que cai antes dele. O id usa a data desse pagamento
+      // (sem ajuste manual de data, para não "despagar" a conta se o dia mudar).
+      const vistos = new Set();
       for (const p of pagamentosEntre([regra], inicioContas, ate)) {
-        const id = `conta:${conta.id}:${chave(p.data)}`;
-        const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), somarDias(p.data, 62))[0];
         const venc = proximoDiaDoMes(conta.dia, p.data);
-        const quando = seguinte && venc >= seguinte.data ? p.data : venc;
-        if (pagos[id]) { if (comPagos && p.data >= inicio) add(quando, "conta", conta.nome, -pagos[id].valor, { id, pago: true }); continue; }
-        add(quando, "conta", conta.nome, -conta.valor, { id });
+        if (vistos.has(chave(venc))) continue;
+        vistos.add(chave(venc));
+        if (valeDesde(conta) && venc < valeDesde(conta)) continue;
+        const pagador = pagamentoAtual([regra], venc) ?? p;
+        // id = o mesmo de antes (data do pagamento de onde a conta "nasce"), para as
+        // contas já marcadas continuarem pagas; o "original" ignora mudança manual de data.
+        const id = `conta:${conta.id}:${chave(p.original ?? p.data)}`;
+        const idAntigo = `conta:${conta.id}:${chave(p.data)}`;
+        const pago = pagos[id] ?? pagos[idAntigo];
+        const quando = pesaQuando(regra, venc);
+        if (quando > ate) continue;
+        if (pago) { if (comPagos && pagador.data >= inicio) add(quando, "conta", conta.nome, -pago.valor, { id: pagos[id] ? id : idAntigo, pago: true, vence: venc }); continue; }
+        add(quando, "conta", conta.nome, -conta.valor, { id, vence: venc });
       }
     } else {
       // Sem ligação: sai no dia do vencimento, todo mês.
@@ -92,7 +122,8 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
         const d = diaNoMes(ano, mes, conta.dia);
         if (d > ate) break;
         const id = `conta:${conta.id}:${chave(d)}`;
-        if (d >= inicioContas && !pagos[id]) add(d, "conta", conta.nome, -conta.valor, { id });
+        if (valeDesde(conta) && d < valeDesde(conta)) { /* cadastrada depois */ }
+        else if (d >= inicioContas && !pagos[id]) add(d, "conta", conta.nome, -conta.valor, { id });
         else if (d >= inicio && pagos[id] && comPagos) add(d, "conta", conta.nome, -pagos[id].valor, { id, pago: true });
         if (++mes === 13) { mes = 1; ano++; }
       }
@@ -105,12 +136,16 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
       const id = `fatura:${cartao.id}:${venc}`;
       const d = lerChave(venc);
       if (d > ate) continue;
-      const extra = { id, cartaoId: cartao.id, venc };
+      const regra = cartao.pagamentoId && config.pagamentos.find((p) => p.id === cartao.pagamentoId);
+      const quando = regra ? pesaQuando(regra, d) : d;
+      const extra = { id, cartaoId: cartao.id, venc, vence: d };
       if (pagos[id]) {
-        if (comPagos && d >= inicio) add(d, "fatura", `Fatura ${cartao.nome}`, -pagos[id].valor, { ...extra, pago: true });
+        if (comPagos && d >= inicio) add(quando, "fatura", `Fatura ${cartao.nome}`, -pagos[id].valor, { ...extra, pago: true });
+        // Pagou antes de fechar e comprou de novo: o que entrou depois ainda falta pagar.
+        if (total > 0) add(quando, "fatura", `Fatura ${cartao.nome}`, -total, { ...extra, resto: true });
         continue;
       }
-      if (total > 0) add(d, "fatura", `Fatura ${cartao.nome}`, -total, extra);
+      if (total > 0) add(quando, "fatura", `Fatura ${cartao.nome}`, -total, extra);
     }
   }
 
@@ -187,6 +222,20 @@ export function projetar({ config, estado, hoje, ate = fimDoAnoQueVem(hoje), gas
   return { meses, saldoFinal: saldo, menor, menorDia };
 }
 
+/** O maior gasto por dia (a partir de amanhã) que não deixa o saldo negativo em nenhum
+ *  dia até `ate`. Busca binária em centavos usando a própria projeção. 0 = nem sem gastar. */
+export function limiteSeguro({ config, estado, hoje, ate }) {
+  const ok = (g) => projetar({ config, estado, hoje, ate, gastoDiario: g }).menor >= 0;
+  if (!ok(0)) return 0;
+  let baixo = 0, alto = 10000;
+  while (ok(alto) && alto < 1e9) { baixo = alto; alto *= 2; }
+  while (alto - baixo > 1) {
+    const meio = Math.floor((baixo + alto) / 2);
+    if (ok(meio)) baixo = meio; else alto = meio;
+  }
+  return baixo;
+}
+
 /**
  * "Quanto posso gastar hoje" olhando PARA A FRENTE, como a planilha.
  *
@@ -206,7 +255,11 @@ export function podeGastar({ config, estado, hoje, gastoHoje = 0 }) {
   const ate = futuros[2] ? somarDias(futuros[2].data, -1) : futuros.at(-1).data;
   const eventos = eventosFuturos({ config, estado, hoje, ate, contarAntes: true });
 
-  let base = estado.saldo.valor + gastoHoje;
+  // O gasto de hoje volta para a conta, porque o que ele tira já está no saldo (débito)
+  // ou numa fatura do horizonte (crédito). Compra no crédito cuja fatura vence DEPOIS
+  // do horizonte não tem fatura aqui para tirar de novo: não volta.
+  const forDoHorizonte = creditoForaDoHorizonte({ config, estado, hoje, ate });
+  let base = estado.saldo.valor + gastoHoje - forDoHorizonte;
   let i = 0, melhor = null;
   for (let d = hoje, n = 1; d <= ate; d = somarDias(d, 1), n++) {
     for (; i < eventos.length && eventos[i].data <= d; i++) base += eventos[i].valor;
@@ -226,6 +279,21 @@ export function podeGastar({ config, estado, hoje, gastoHoje = 0 }) {
     proximo: futuros[0],
     horizonte: ate,              // até onde a conta olha (véspera do 3º pagamento)
   };
+}
+
+/** Parcelas de compras no crédito feitas hoje cujas faturas vencem depois de `ate`
+ *  (mas que o gastoDoDia conta como gasto de hoje: até a fatura atual). */
+function creditoForaDoHorizonte({ config, estado, hoje, ate }) {
+  const k = chave(hoje), limiteHorizonte = chave(ate);
+  let total = 0;
+  for (const l of estado.lancamentos ?? []) {
+    if (l.data !== k || l.tipo !== "gasto" || l.forma !== "credito") continue;
+    const cartao = (config.cartoes ?? []).find((c) => c.id === l.cartaoId);
+    if (!cartao) continue;
+    const atual = faturaAtual(cartao, hoje);
+    for (const p of l.parcelas ?? []) if (p.fatura <= atual && p.fatura > limiteHorizonte) total += p.valor;
+  }
+  return total;
 }
 
 /** Em que dia fecha a fatura que vence em `venc` (o último fechamento antes do vencimento). */
@@ -269,15 +337,17 @@ export function listarFaturas({ config, estado, hoje }) {
         });
       }
       const pago = estado.pagos?.[prefixo + venc] ?? null;
-      const total = pago ? pago.valor : (estado.faturas?.[cartao.id]?.[venc] ?? 0);
+      // Paga, mas com compras que entraram depois: o que falta é o "resto".
+      const resto = pago ? Math.max(0, estado.faturas?.[cartao.id]?.[venc] ?? 0) : 0;
+      const total = pago ? (resto || pago.valor) : (estado.faturas?.[cartao.id]?.[venc] ?? 0);
       const doApp = compras.reduce((s, c) => s + c.valor, 0);
       const anterior = pago ? (pago.anterior ?? 0) : (estado.faturasAnteriores?.[cartao.id]?.[venc] ?? 0);
       if (!pago && total <= 0 && compras.length === 0) continue;
 
       const data = lerChave(venc);
       const fecha = fechamentoDaFatura(cartao, data);
-      const situacao = pago ? "paga" : data < hoje ? "atrasada" : hoje >= fecha ? "fechada" : "aberta";
-      lista.push({ cartao, venc, data, fecha, total, doApp, anterior, pago, situacao,
+      const situacao = pago && !resto ? "paga" : data < hoje ? "atrasada" : hoje >= fecha ? "fechada" : "aberta";
+      lista.push({ cartao, venc, data, fecha, total, doApp, anterior, pago, situacao, jaPago: resto ? pago.valor : 0,
                    compras: compras.sort((a, b) => a.data.localeCompare(b.data)) });
     }
   }

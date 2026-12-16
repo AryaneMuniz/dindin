@@ -206,9 +206,9 @@ export function pagamentosEntre(regras, de, ate) {
       let ano = de.getFullYear();
       let mes = de.getMonth(); // mês anterior (getMonth é 0–11, nosso mes é 1–12)
       if (mes === 0) { mes = 12; ano--; }
-      const fimAno = ate.getFullYear();
-      const fimMes = ate.getMonth() + 2;
-      while (ano < fimAno || (ano === fimAno && mes <= fimMes)) {
+      // Até um mês depois de `ate` (em dezembro, isso é janeiro do ano seguinte).
+      const fim = ate.getFullYear() * 12 + ate.getMonth() + 2;
+      while (ano * 12 + mes <= fim) {
         const calculada = dataMensal(regra, ano, mes);
         if (calculada && dentroDaVigencia(regra, calculada)) {
           const final = aplicarAjuste(regra, calculada);

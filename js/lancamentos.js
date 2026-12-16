@@ -51,6 +51,8 @@ export function removerLancamento({ estado, id }) {
   } else {
     est.saldo = { ...est.saldo, valor: est.saldo.valor + l.valor };
   }
+  // Era uma entrada programada já recebida: ela volta a ficar "a receber".
+  if (l.origem && est.recebidos) delete est.recebidos[l.origem];
   est.lancamentos = est.lancamentos.filter((x) => x.id !== id);
   return est;
 }

@@ -24,7 +24,16 @@ export function marcarPago({ config, estado, item, hoje, descontar = true }) {
   // Fatura: paga-se o TOTAL (inclusive a parte de antes do app que ainda não contava).
   const valorPago = item.total ?? item.valor;
   if (descontar) est.saldo = { valor: est.saldo.valor - valorPago, em: chave(hoje) };
-  est.pagos[item.id] = { valor: valorPago, em: chave(hoje), descontou: descontar };
+  const antes = est.pagos[item.id];
+  // Fatura já paga que recebeu compras depois: o novo pagamento SOMA ao anterior.
+  if (antes && item.tipo === "fatura") {
+    antes.descontado = jaDescontado(antes) + (descontar ? valorPago : 0);
+    antes.valor += valorPago;
+    antes.em = chave(hoje);
+    est.faturas[item.cartaoId][item.venc] = 0;
+    return { config: cfg, estado: est };
+  }
+  est.pagos[item.id] = { valor: valorPago, em: chave(hoje), descontou: descontar, descontado: descontar ? valorPago : 0 };
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};
     est.faturasAnteriores ??= {};
@@ -38,6 +47,9 @@ export function marcarPago({ config, estado, item, hoje, descontar = true }) {
   return { config: cfg, estado: est };
 }
 
+/** Quanto do pagamento saiu do saldo (registros antigos só tinham "descontou"). */
+const jaDescontado = (r) => r.descontado ?? (r.descontou !== false ? r.valor : 0);
+
 /** Desfaz o "paguei" (tocou sem querer). Usa o valor que foi gravado na hora. */
 export function desmarcarPago({ config, estado, item, hoje }) {
   const registro = estado.pagos[item.id];
@@ -45,7 +57,8 @@ export function desmarcarPago({ config, estado, item, hoje }) {
   const cfg = structuredClone(config);
   const est = structuredClone(estado);
   // Só devolve ao saldo se, na hora do "paguei", tinha tirado do saldo.
-  if (registro.descontou !== false) est.saldo = { valor: est.saldo.valor + registro.valor, em: chave(hoje) };
+  const devolver = jaDescontado(registro);
+  if (devolver) est.saldo = { valor: est.saldo.valor + devolver, em: chave(hoje) };
   delete est.pagos[item.id];
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};

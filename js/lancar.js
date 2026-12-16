@@ -61,7 +61,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       </div>
 
       <p class="erro" role="alert" hidden></p>
-      <button type="submit" class="primario">Salvar</button>
+      <div class="botoes fixos"><button type="submit" class="primario">Salvar</button></div>
     </form>`;
 
   const form = $("form", raiz);

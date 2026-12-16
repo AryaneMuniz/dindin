@@ -93,6 +93,7 @@ test("resumo do mês: entradas, dia a dia, contas, guardado e % de economia", as
       { tipo: "entrada", data: "2026-12-18", valor: 50000 },
       { tipo: "gasto", data: "2026-12-10", valor: 3000 },
       { tipo: "gasto", data: "2026-11-30", valor: 9999 },
+      { tipo: "gasto", forma: "credito", data: "2026-12-11", valor: 7000 },
     ],
     recebidos: { "sal:2026-12-31": { valor: 150000, em: "2026-12-31" }, "prog:x": { valor: 50000, em: "2026-12-18" },
                  "adi:2026-12-15": { valor: 0, em: "2026-12-16", naConfiguracao: true } },
@@ -100,7 +101,9 @@ test("resumo do mês: entradas, dia a dia, contas, guardado e % de economia", as
              "fatura:c1:2027-01-05": { valor: 10000, em: "2027-01-04" } },
   };
   const r = resumoDoMes({ estado, anoMes: "2026-12" });
-  assert.deepEqual([r.entradas, r.diaADia, r.contas, r.guardado], [200000, 3000, 40000, 20000]);
+  assert.deepEqual([r.entradas, r.diaADia, r.credito, r.contas, r.faturas, r.guardado], [200000, 3000, 7000, 40000, 0, 20000]);
+  // a fatura paga em janeiro conta em janeiro, separada das contas (não soma com a compra no crédito)
+  assert.equal(resumoDoMes({ estado, anoMes: "2027-01" }).faturas, 10000);
   assert.equal(r.economia, 0.1);
   const ano = resumoDoAno({ estado, ano: 2026 });
   assert.equal(ano.meses.length, 12);

@@ -7,8 +7,9 @@ import { reais } from "./dinheiro.js";
 import { icone } from "./icones.js";
 import { carregar, salvarConfig, salvarEstado, importar, apagarTudo, baixarBackup } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
-import { chaveRecebimento } from "./acoes.js";
-import { esc, $ } from "./ui.js";
+import { chaveRecebimento, marcarPago } from "./acoes.js";
+import { itensAPagar } from "./projecao.js";
+import { esc, $, $$, diaCurto } from "./ui.js";
 
 function secaoHtml(s, rascunho) {
   return `
@@ -44,7 +45,7 @@ function gravar(rascunho, { primeiraVez }) {
 
 export function mostrarAssistente(raiz, aoTerminar) {
   const { estado } = carregar();
-  const rascunho = { config: { pagamentos: [] }, estado };
+  const rascunho = { config: { pagamentos: [] }, estado, primeiraVez: true };
   let passo = 0;
 
   function desenhar(erro = "") {
@@ -98,9 +99,54 @@ export function mostrarAssistente(raiz, aoTerminar) {
     if (erro) return desenhar(erro);
     if (passo < SECOES.length - 1) { passo++; return desenhar(); }
     gravar(rascunho, { primeiraVez: true });
-    aoTerminar();
+    perguntarJaPagas(raiz, aoTerminar);
   };
   desenhar();
+}
+
+/** Último passo da configuração inicial: o que venceu entre o último pagamento e hoje
+ *  provavelmente já foi pago (e já saiu do saldo digitado). Pergunta em vez de chamar
+ *  de "atrasada". Marcadas = pagas sem mexer no saldo. */
+function perguntarJaPagas(raiz, aoTerminar) {
+  const { config, estado } = carregar();
+  const h = hoje();
+  const itens = itensAPagar({ config, estado, hoje: h, ate: h }).filter((i) => i.atrasado && !i.pago);
+  if (!itens.length) return aoTerminar();
+
+  raiz.onclick = null;
+  raiz.onchange = null;
+  raiz.innerHTML = `
+    <header class="topo"><p class="saudacao">Configuração inicial · último passo</p></header>
+    <form class="form" novalidate>
+      <section class="secao">
+        <h2>Já pagou estas?</h2>
+        <p class="ajuda">Venceram antes de hoje. Deixe marcadas as que já saíram da conta.</p>
+        <ul class="compromissos">
+          ${itens.map((i, n) => `
+          <li><label><input type="checkbox" data-pago="${n}" checked>
+            <span class="nome">${esc(i.nome)}</span>
+            <small>${i.tipo === "reserva" || i.tipo === "investir" ? "" : diaCurto.format(i.original)}</small>
+            <strong>${reais(i.total ?? i.valor)}</strong></label></li>`).join("")}
+        </ul>
+      </section>
+      <div class="botoes"><button type="submit" class="primario">Começar</button></div>
+    </form>`;
+
+  raiz.onsubmit = (e) => {
+    e.preventDefault();
+    let r = { config, estado };
+    for (const caixa of $$("[data-pago]", raiz)) {
+      if (!caixa.checked) continue;
+      const item = itens[Number(caixa.dataset.pago)];
+      const { reserva, investido } = r.estado;
+      r = marcarPago({ ...r, item, hoje: h, descontar: false });
+      // O que já estava guardado entrou no "quanto já tem na reserva": não soma de novo.
+      r.estado.reserva = reserva;
+      r.estado.investido = investido;
+    }
+    salvarEstado(r.estado);
+    aoTerminar();
+  };
 }
 
 // ---------- tela Ajustes ----------

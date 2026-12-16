@@ -512,3 +512,7 @@ body[data-ocultar] :is(.linha summary small, .menu-resumo.valor-oculto) { filter
 .compromissos .nome .ic { color: var(--apagado); margin-right: 6px; }
 .lembrete .ic, .grupo-atrasado h2 .ic, .proximo .ic { margin-right: 4px; }
 .dica summary .ic { width: 1em; height: 1em; vertical-align: -0.15em; }
+
+/* Lançar: sem a barra de abas, o Salvar fica grudado no pé da tela */
+body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos { bottom: max(12px, env(safe-area-inset-bottom)); }
+body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos .primario { flex: 1; }

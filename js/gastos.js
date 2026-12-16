@@ -58,8 +58,10 @@ export function mostrarGastos(raiz, irPara) {
       <div class="linha-topo"><h2>Resumo do mês</h2>
         <button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button></div>
       <div class="linha-bloco"><span>Entrou</span><strong class="positivo">${reais(res.entradas)}</strong></div>
-      <div class="linha-bloco"><span>Dia a dia</span><strong>${reais(res.diaADia)}</strong></div>
-      <div class="linha-bloco"><span>Contas e faturas pagas</span><strong>${reais(res.contas)}</strong></div>
+      <div class="linha-bloco"><span>Débito / Pix</span><strong>${reais(res.diaADia)}</strong></div>
+      <div class="linha-bloco"><span>Contas pagas</span><strong>${reais(res.contas)}</strong></div>
+      <div class="linha-bloco"><span>Faturas pagas</span><strong>${reais(res.faturas)}</strong></div>
+      ${res.credito ? `<div class="linha-bloco"><span>Compras no crédito <small>(saem na fatura)</small></span><strong class="apagado">${reais(res.credito)}</strong></div>` : ""}
       <div class="linha-bloco"><span>Guardei / investi</span><strong>${reais(res.guardado)}</strong></div>
       <div class="linha-bloco total"><span>Economia</span><strong>${pct(res.economia)}</strong></div>
       ${doAno ? `

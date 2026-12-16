@@ -9,7 +9,7 @@ import { esc, opcoes, novoId, $, $$ } from "./ui.js";
 import { paraCentavos, paraCampo, reais } from "./dinheiro.js";
 import { faturaAtual } from "./cartoes.js";
 import { moverVencimento } from "./acoes.js";
-import { hoje } from "./datas.js";
+import { hoje, chave } from "./datas.js";
 
 export const CATEGORIAS_PADRAO = [
   "Mercado", "Comida fora", "Transporte", "Casa", "Saúde", "Pet", "Lazer", "Compras", "Beleza", "Outros",
@@ -122,7 +122,8 @@ export const SECOES = [
     titulo: "Quando o dinheiro entra?",
     ajuda: "Cadastre cada pagamento que você recebe (adiantamento, salário, freela…). O app usa isso para saber quantos dias o dinheiro precisa durar.",
     obrigatoria: true,
-    html: (r) => lista("pagamentos", r.config.pagamentos, r, "+ Adicionar pagamento"),
+    // Sem nenhum ainda (configuração inicial): já começa com um aberto para preencher.
+    html: (r) => lista("pagamentos", r.config.pagamentos?.length ? r.config.pagamentos : [{}], r, "+ Adicionar pagamento"),
     ler(raiz, r) {
       const antigos = new Map((r.config.pagamentos ?? []).map((p) => [p.id, p]));
       const novos = [];
@@ -221,6 +222,11 @@ export const SECOES = [
         const nome = campo("nome") || "Conta";
         const c = { id, nome, valor: paraCentavos(campo("valor")) ?? 0, dia: numero(campo("dia")), pagamentoId: campo("pagamentoId") || null };
         if (!diaValido(c.dia)) return `"${nome}": informe o dia do vencimento (1 a 31).`;
+        // Desde quando vale: conta nova não fica "atrasada" nos meses de antes do cadastro.
+        // Na configuração inicial fica sem data: o app pergunta "já pagou?" no fim.
+        const antiga = (r.config.contasFixas ?? []).find((x) => x.id === id);
+        if (antiga?.desde) c.desde = antiga.desde;
+        else if (!antiga && !r.primeiraVez) c.desde = chave(hoje());
         novos.push(c);
       }
       r.config.contasFixas = novos;

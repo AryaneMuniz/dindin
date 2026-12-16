@@ -67,7 +67,8 @@ export function mostrarInicio(raiz, irPara) {
     linha = `Combinado: ${reais(r.porDia)}/dia até ${ate}`;
   } else {
     [rotulo, valor, situacao] = ["Pode gastar hoje", reais(r.restaHoje), "ok"];
-    linha = `${reais(r.porDia)}/dia até ${ate}`;
+    // Sem gasto hoje, o número grande já é o valor por dia: não repete.
+    linha = r.restaHoje === r.porDia ? `por dia até ${ate}` : `${reais(r.porDia)}/dia até ${ate}`;
   }
 
   const reservaAlvo = config.metas?.reservaAlvo ?? 0;
@@ -214,7 +215,7 @@ export function mostrarInicio(raiz, irPara) {
     // Entrada programada vira um lançamento de entrada (aparece nos gastos do mês) e fica marcada.
     const est = adicionarLancamento({
       config, estado,
-      dados: { id: novoId(), tipo: "entrada", data: chave(dataHoje), valor: valorRecebido, descricao: c.nome, criadoEm: new Date().toISOString() },
+      dados: { id: novoId(), tipo: "entrada", data: chave(dataHoje), valor: valorRecebido, descricao: c.nome, origem: k, criadoEm: new Date().toISOString() },
     });
     est.recebidos[k] = { valor: valorRecebido, em: chave(dataHoje) };
     salvarEAtualizar({ estado: est });

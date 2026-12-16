@@ -3,7 +3,7 @@
 // dia e com quanto você termina. Tocando num mês, aparece dia a dia com o saldo.
 
 import { carregar, salvarConfig } from "./armazenamento.js";
-import { projetar, mediaDiaria, fimDoAnoQueVem } from "./projecao.js";
+import { projetar, mediaDiaria, fimDoAnoQueVem, limiteSeguro } from "./projecao.js";
 import { hoje } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
@@ -19,8 +19,14 @@ export function mostrarFuturo(raiz) {
   const { config, estado } = carregar();
   const h = hoje();
   const media = mediaDiaria({ estado, hoje: h });
-  const gastoDiario = config.projecao?.gastoDiario ?? 0;
+  // Gasto do dia a dia na projeção: o que a pessoa escolheu; senão a média (com 7+ dias
+  // de uso). Sem nenhum dos dois fica 0 — mas ESCRITO no cartão, para o número grande
+  // nunca parecer dinheiro que vai sobrar de verdade.
+  const escolhido = config.projecao?.gastoDiario;
+  const gastoDiario = escolhido ?? media;
+  const origem = escolhido != null ? "" : media > 0 ? "sua média" : "";
   const ate = fimDoAnoQueVem(h);
+  const seguro = limiteSeguro({ config, estado, hoje: h, ate });
   const r = projetar({ config, estado, hoje: h, ate, gastoDiario });
   const cor = (v) => (v < 0 ? "negativo" : "");
 
@@ -30,6 +36,7 @@ export function mostrarFuturo(raiz) {
     <section class="cartao" data-estado="${r.saldoFinal < 0 ? "vermelho" : "ok"}">
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
       <p class="valor">${reais(r.saldoFinal)}</p>
+      <p class="proximo">${gastoDiario ? `gastando ${reais(gastoDiario)} por dia${origem ? ` <small>(${origem})</small>` : ""}` : "sem contar o gasto do dia a dia"}</p>
       <p class="proximo">${r.menor < 0 ? icone("alerta") : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
     </section>
 
@@ -40,6 +47,7 @@ export function mostrarFuturo(raiz) {
 
     <section class="bloco">
       <h2>Gasto por dia</h2>
+      <p class="pequeno apagado">${seguro > 0 ? `Para não ficar no vermelho até ${dataLonga.format(ate)}: até <strong>${reais(seguro)}</strong> por dia.` : "Mesmo sem gastar nada, o saldo fica negativo em algum dia."}</p>
       <form class="inline" data-form="diario">
         <input name="valor" inputmode="decimal" value="${paraCampo(gastoDiario)}" aria-label="Gasto por dia">
         <button class="secundario">Usar</button>

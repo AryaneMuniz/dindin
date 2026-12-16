@@ -31,8 +31,8 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/configuracao.js` | configuração inicial (passo a passo) e Ajustes (menu por assunto, um assunto por vez), backup |
 | `js/secoes.js` | as partes do formulário (pagamentos, saldo, cartões, contas, metas, categorias) |
 | `js/datas.js` | calendário: dias úteis, feriados, regras de pagamento |
-| `js/calculo.js` | a conta do "pode gastar hoje" |
-| `js/compromissos.js` | o que ainda sai antes do próximo pagamento (contas, faturas, metas) |
+| `js/calculo.js` | versão antiga da conta do "pode gastar" (hoje só os testes usam; a conta de verdade está em `projecao.js`) |
+| `js/compromissos.js` | versão antiga da lista de compromissos (a tela só usa `entradasAReceber` daqui) |
 | `js/acoes.js` | marcar como pago, receber pagamento, ajustar saldo |
 | `js/lancar.js` | tela "Gastei / Entrou" (valor, categoria, débito ou crédito, parcelas) |
 | `js/gastos.js` | gastos do mês: resumo do mês/ano, por categoria com limite, crédito × débito, lista com apagar |
