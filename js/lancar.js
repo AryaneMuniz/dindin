@@ -1,6 +1,7 @@
 // lancar.js — tela "Gastei" (e "Entrou dinheiro"). Feita para ser rápida:
 // abre com o teclado de números pronto, um toque na categoria, um em Salvar.
 
+import { seloCategoria } from "./categorias.js";
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
 import { adicionarLancamento, editarLancamento, gastoDoDia } from "./lancamentos.js";
 import { podeGastar } from "./projecao.js";
@@ -45,8 +46,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   const ultima = estado.ultimaForma ?? { forma: "debito", cartaoId: cartoes[0]?.id };
 
   raiz.innerHTML = `
-    <header class="topo linha-topo">
-      <button type="button" class="link" data-nav="voltar">← Voltar</button>
+    <header class="topo lancar-topo">
+      <button type="button" class="fechar" data-nav="voltar" aria-label="Fechar sem salvar">×</button>
       ${ed ? '<strong class="titulo-tela">Editar</strong>' : ""}
       <div class="segmentado" role="radiogroup">
         <label><input type="radio" name="tipo" value="gasto"${tipoInicial === "gasto" ? " checked" : ""}><span>Gastei</span></label>
@@ -58,7 +59,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         <input name="valor" class="valor-grande" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Valor em reais"></label>
 
       <fieldset class="so-gasto chips" aria-label="Categoria">
-        ${categorias.map((c, i) => `<label><input type="radio" name="categoria" value="${esc(c)}"><span>${esc(c)}</span></label>`).join("")}
+        ${categorias.map((c, i) => `<label${i >= 6 ? ' class="extra"' : ""}><input type="radio" name="categoria" value="${esc(c)}"><span>${seloCategoria(c)}${esc(c)}</span></label>`).join("")}
+        ${categorias.length > 6 ? `<button type="button" class="chip-mais" data-acao="todas" aria-label="Mostrar todas as categorias">+${categorias.length - 6}</button>` : ""}
       </fieldset>
 
       <fieldset class="so-gasto segmentado largo" aria-label="Forma de pagamento">
@@ -71,21 +73,24 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         ${cartoes.length > 1 ? `<fieldset class="chips" aria-label="Cartão">
           ${cartoes.map((c) => `<label><input type="radio" name="cartaoId" value="${esc(c.id)}"${c.id === (ultima.cartaoId ?? cartoes[0].id) ? " checked" : ""}><span>${esc(c.nome)}</span></label>`).join("")}
         </fieldset>` : cartoes.length ? `<input type="hidden" name="cartaoId" value="${esc(cartoes[0].id)}">` : ""}
-        <label>Parcelas<select name="parcelas">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i === 0 ? "À vista" : `${i + 1}x`}</option>`).join("")}</select></label>
+        <label class="em-linha">Parcelas<select name="parcelas">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i === 0 ? "À vista" : `${i + 1}x`}</option>`).join("")}</select></label>
         <p class="pequeno info-fatura"></p>
       </div>
 
+      <div class="dupla">
+        <input name="descricao" placeholder="Descrição" autocomplete="off" list="descricoes" aria-label="Descrição">
+        <input name="data" type="date" value="${chave(hoje())}" aria-label="Data">
+      </div>
+      <datalist id="descricoes">${descricoesFrequentes(estado.lancamentos).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
+
       ${ed ? "" : `
-      <label class="check so-gasto"><input name="dividir" type="checkbox"> Alguém vai me pagar uma parte</label>
+      <label class="check so-gasto dividir"><input name="dividir" type="checkbox"> Dividir com alguém</label>
       <div class="so-dividir">
         <label>Quem<input name="pessoa" list="pessoas" autocomplete="off" placeholder="Ex.: Ana"></label>
         <label>Quanto vai te pagar<input name="parte" inputmode="decimal" placeholder="0,00"></label>
         <datalist id="pessoas">${[...new Set((estado.devem ?? []).map((d) => d.pessoa))].map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
       </div>`}
 
-      <label>Descrição<input name="descricao" placeholder="Ex.: padaria" autocomplete="off" list="descricoes"></label>
-      <datalist id="descricoes">${descricoesFrequentes(estado.lancamentos).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
-      <label>Data<input name="data" type="date" value="${chave(hoje())}"></label>
 
       <div class="so-futura">
         <p class="pequeno info-futura">Data no futuro: vira uma <strong>entrada programada</strong>. Ela aparece em "Vai entrar" e, no dia, o app pergunta se caiu.</p>
@@ -93,9 +98,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
           Já contar no "pode gastar" antes de cair (só se cair antes do próximo pagamento)</label>
       </div>
 
-      <div class="previa" aria-live="polite" hidden></div>
       <p class="erro" role="alert" hidden></p>
-      <div class="botoes fixos"><button type="submit" class="primario">Salvar</button></div>
+      <div class="botoes fixos"><div class="previa" aria-live="polite" hidden></div><button type="submit" class="primario">Salvar</button></div>
     </form>`;
 
   const form = $("form", raiz);
@@ -246,6 +250,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   previa();
 
   raiz.addEventListener("click", (e) => {
+    const mais = e.target.closest('[data-acao="todas"]');
+    if (mais) { mais.closest("fieldset").dataset.todas = "1"; mais.remove(); return; }
     if (e.target.closest('[data-nav="voltar"]')) { if (!ed) limparRascunho(); irPara(voltarPara); }
   });
 

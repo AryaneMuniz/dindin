@@ -779,3 +779,39 @@ html { transition: background-color .25s; }
 .categoria .progresso:not(.perto):not(.passou) span { background: var(--c); }
 .grafico-cat .barra-mes path { opacity: 0.5; }
 .grafico-cat .barra-mes.atual path { opacity: 1; }
+
+/* ---------- Lançar mais enxuto (16/12) ----------
+   Ordem do olho: valor → categoria → débito/crédito → (descrição e data numa linha) → Salvar.
+   O resto (parcelas, dividir) é pequeno e só aparece quando faz sentido. */
+.lancar-topo { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; }
+.lancar-topo .segmentado { justify-content: center; flex-wrap: nowrap; }
+.lancar-topo .titulo-tela { grid-column: 2; text-align: center; font-size: 1.2rem; }
+.fechar { width: 40px; height: 40px; padding: 0; border-radius: 99px; background: var(--superficie); color: var(--apagado);
+  font-size: 1.5rem; line-height: 1; display: grid; place-items: center; }
+.lancar { gap: 14px; }
+.lancar .valor-grande { font-size: 2.6rem; padding: 10px 12px 10px 56px; text-align: left; background: transparent;
+  border: none; border-bottom: 2px solid var(--borda); border-radius: 0; }
+.lancar .valor-grande:focus { outline: none; border-bottom-color: var(--ok); }
+.lancar .campo-valor > span { left: 6px; font-size: 1.4rem; }
+.lancar .chips span { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; }
+.lancar .chips .selo-cat { width: 24px; height: 24px; border-radius: 99px; }
+.lancar .chips .selo-cat .ic { width: 14px; height: 14px; }
+.lancar .chips input:checked + span .selo-cat { background: var(--sobre-ok); }
+.chips:not([data-todas]) label.extra:not(:has(input:checked)) { display: none; }
+.chip-mais { background: transparent; border: 1px dashed var(--borda); color: var(--apagado); border-radius: 99px; padding: 6px 14px; font-size: 0.9rem; }
+.lancar .segmentado.largo span { padding: 9px 12px; }
+.em-linha { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; color: var(--texto); }
+.em-linha select { width: auto; min-width: 8em; }
+.info-fatura { color: var(--apagado); }
+.dupla { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dupla input[type="date"] { width: 9.2em; }
+.lancar .check.dividir { font-size: 0.9rem; color: var(--apagado); align-items: center; }
+.lancar .check.dividir input { width: 18px; height: 18px; }
+/* prévia grudada em cima do Salvar */
+.botoes.fixos { flex-direction: column; align-items: stretch; gap: 8px; }
+.botoes.fixos .previa { background: var(--superficie); border-color: var(--borda); padding: 10px 14px; gap: 4px; font-size: 0.88rem; box-shadow: 0 6px 18px var(--sombra); }
+.botoes.fixos .previa p { margin: 0; }
+/* o estilo dos botões de categoria não vale para o selinho de dentro */
+.lancar .chips span.selo-cat { display: inline-grid; padding: 0; border: none; font-size: inherit;
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.lancar .chips input:checked + span .selo-cat { background: var(--sobre-ok); color: var(--c); }
