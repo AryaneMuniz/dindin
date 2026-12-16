@@ -90,8 +90,8 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
     if (estado.recebidos?.[`prog:${e.id}`]) continue;
     const d = lerChave(e.data);
     // "Já contar no pode gastar": na conta do dia ela vale desde hoje.
-    const quando = contarAntes && e.contarAntes ? hoje : d;
-    if (d <= ate) add(quando, "entrada", e.nome, e.valor, { aConfirmar: d <= hoje });
+    const antecipa = contarAntes && e.contarAntes && d > hoje;
+    if (d <= ate) add(antecipa ? hoje : d, "entrada", e.nome, e.valor, { aConfirmar: d <= hoje, ...(antecipa ? { chega: d } : {}) });
   }
 
   // ---- contas fixas ----
@@ -306,8 +306,19 @@ export function podeGastar({ config, estado, hoje, gastoHoje = 0 }) {
     const porDia = Math.floor(base / n);
     if (!melhor || porDia < melhor.porDia) melhor = { porDia, ate: d, dias: n, sobra: base, ultimo: i };
   }
-  const restaHoje = melhor.porDia - gastoHoje;
+  // Na média, dá para contar com dinheiro que ainda não entrou (pagamento sem confirmar,
+  // entrada programada "já contar"). HOJE, não: o número de hoje nunca passa do que
+  // existe na conta depois das contas de hoje.
+  const naoChegou = eventos.filter((ev) => ev.valor > 0 && ev.data <= hoje && (ev.aConfirmar || ev.chega));
+  const naConta = estado.saldo.valor + gastoHoje - forDoHorizonte +
+    eventos.filter((ev) => ev.data <= hoje && !naoChegou.includes(ev)).reduce((s, ev) => s + ev.valor, 0);
+  const limitadoHoje = naoChegou.length > 0 && naConta < melhor.porDia;
+  const restaHoje = (limitadoHoje ? naConta : melhor.porDia) - gastoHoje;
+  // quando o dinheiro chega: a data da programada; pagamento sem confirmar = sem data
+  const espera = naoChegou.find((ev) => ev.chega) ?? naoChegou[0];
   return {
+    limitadoHoje,
+    esperando: limitadoHoje ? { nome: espera.nome, chega: espera.chega ?? null } : null,
     porDia: melhor.porDia,
     ate: melhor.ate,             // o dia mais apertado
     dias: melhor.dias,           // de hoje até ele, contando hoje

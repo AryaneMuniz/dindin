@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { criarData } from "../js/datas.js";
 import { lancarAssinaturas, assinaturasPrevistas } from "../js/assinaturas.js";
 import { gerarIcs } from "../js/calendario.js";
-import { eventosFuturos, itensAPagar, mediaDiaria } from "../js/projecao.js";
+import { eventosFuturos, itensAPagar, mediaDiaria, podeGastar } from "../js/projecao.js";
 import { marcarPago, desmarcarPago } from "../js/acoes.js";
 import { removerLancamento } from "../js/lancamentos.js";
 import { resumoDoMes } from "../js/resumo.js";
@@ -82,4 +82,29 @@ test("objetivo: marcar soma no guardado e no resumo; desmarcar desfaz", () => {
   const volta = desmarcarPago({ config: comObjetivo, estado, item, hoje }).estado;
   assert.equal(volta.objetivos.v1, 0);
   assert.equal(volta.saldo.valor, 50000);
+});
+
+test("pode gastar: com a entrada 'já contar', hoje não passa do que tem na conta", () => {
+  const cfg = { pagamentos: config.pagamentos, contasFixas: [], cartoes: [],
+    entradasProgramadas: [{ id: "x", nome: "Extra", valor: 100000, data: "2026-12-18", contarAntes: true }] };
+  const e = { ...est0(), saldo: { valor: 500, em: "2026-12-16" } };
+  const r = podeGastar({ config: cfg, estado: e, hoje });
+  assert.ok(r.porDia > 500);            // a média conta com o extra
+  assert.equal(r.limitadoHoje, true);
+  assert.equal(r.restaHoje, 500);       // hoje: só o que tem na conta
+  assert.equal(r.esperando.chega.getDate(), 18);
+  // gastou 200 hoje: resta 300
+  assert.equal(podeGastar({ config: cfg, estado: { ...e, saldo: { valor: 300, em: "2026-12-16" } }, hoje, gastoHoje: 200 }).restaHoje, 300);
+  // sem "já contar": nada muda
+  const sem = podeGastar({ config: { ...cfg, entradasProgramadas: [{ ...cfg.entradasProgramadas[0], contarAntes: false }] }, estado: e, hoje });
+  assert.equal(sem.limitadoHoje, false);
+});
+
+test("pode gastar: pagamento sem confirmar não vale hoje", () => {
+  const cfg = { pagamentos: config.pagamentos, contasFixas: [], cartoes: [] };
+  const e = { ...est0(), saldo: { valor: 500, em: "2026-12-16" }, recebidos: {} }; // salário de 01/12 sem "caiu?"
+  const r = podeGastar({ config: cfg, estado: e, hoje });
+  assert.equal(r.limitadoHoje, true);
+  assert.equal(r.restaHoje, 500);
+  assert.equal(r.esperando.chega, null);
 });

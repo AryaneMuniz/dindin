@@ -81,6 +81,12 @@ export function mostrarInicio(raiz, irPara) {
     [rotulo, valor, situacao] = ["Pode gastar hoje", reais(0), "vermelho"];
     // O dia mais apertado é hoje (contas atrasadas/de hoje): "até hoje" soa estranho.
     linha = r.dias === 1 ? `Faltam ${reais(-r.sobra)} para as contas de hoje` : `Faltam ${reais(-r.sobra)} até ${ate}`;
+  } else if (r.limitadoHoje && r.restaHoje >= 0) {
+    // A média conta com um dinheiro que ainda não caiu: hoje vale só o que tem na conta.
+    [rotulo, valor, situacao] = ["Pode gastar hoje", reais(r.restaHoje), "ok"];
+    linha = r.esperando.chega
+      ? `${reais(r.porDia)}/dia a partir de ${diaCurto.format(r.esperando.chega)}`
+      : `${reais(r.porDia)}/dia quando ${r.esperando.nome} cair`;
   } else if (r.estourou) {
     [rotulo, valor, situacao] = ["Passou do combinado em", reais(-r.restaHoje), "estourou"];
     linha = `Combinado: ${reais(r.porDia)}/dia até ${ate}`;
@@ -128,7 +134,7 @@ export function mostrarInicio(raiz, irPara) {
   raiz.innerHTML = `
     <header class="topo">
       <div class="linha-topo">
-        <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
+        <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}!<span class="data">${diaExtenso.format(dataHoje)}</span></p>
         <span class="icones-topo">
           <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${icone(oculto ? "olhoFechado" : "olho")}</button>
           <button type="button" class="olho" data-nav="config" aria-label="Ajustes">${icone("ajustes")}</button>

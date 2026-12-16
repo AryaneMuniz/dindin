@@ -410,7 +410,7 @@ main { padding-bottom: calc(var(--altura-abas) + 24px + env(safe-area-inset-bott
 .compromissos label { gap: 10px; }
 .compromissos .nome { flex: 1; }
 .compromissos label > small { white-space: nowrap; }
-.saudacao .data { display: inline-block; }
+.saudacao .data { display: block; }
 .topo .icone { padding: 6px 10px; font-size: 1.1rem; }
 /* 7 itens na barra (3 + "+" + 3): colunas iguais para o "+" ficar no meio */
 .abas { display: grid; grid-template-columns: repeat(7, 1fr); }
