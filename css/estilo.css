@@ -276,3 +276,24 @@ body::before {
   gap: 8px;
 }
 .pergunta .botoes button { flex: 1 1 auto; }
+
+/* ---------- Ajustes do print do iPhone (16/12) ---------- */
+/* O iOS borra o conteúdo que fica logo abaixo da barra de status (efeito "vidro").
+   Solução: uma faixa SÓLIDA fixa no topo, e o app começa abaixo dela. O que rolar
+   para cima passa por trás da faixa, e o borrado de uma cor lisa não aparece. */
+:root { --faixa-topo: 34px; }
+body::before { height: calc(env(safe-area-inset-top) + var(--faixa-topo)); }
+body { padding-top: calc(env(safe-area-inset-top) + var(--faixa-topo) + 8px); }
+
+/* Campo de data no iPhone: por padrão ele tem largura mínima própria e "vaza" do
+   quadro. Tirando a aparência nativa ele obedece o width: 100% como os outros. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  display: block;
+  text-align: left;
+  min-height: 46px;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+label, .linha { min-width: 0; }
