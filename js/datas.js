@@ -131,6 +131,18 @@ export function ajustarParaDiaUtil(data, modo) {
   return d;
 }
 
+/** A primeira data >= `de` em que cai o "dia X" de um mês (dia 31 em mês curto = último dia). */
+export function proximoDiaDoMes(dia, de) {
+  for (let i = 0; i < 3; i++) {
+    const inicioDoMes = new Date(de.getFullYear(), de.getMonth() + i, 1);
+    const ano = inicioDoMes.getFullYear();
+    const mes = inicioDoMes.getMonth() + 1;
+    const data = criarData(ano, mes, Math.min(dia, ultimoDiaDoMes(ano, mes)));
+    if (data >= de) return data;
+  }
+  return null;
+}
+
 // ---------- Regras de pagamento ----------
 // Uma regra descreve QUANDO um pagamento cai, e não uma data fixa. Exemplo:
 // {

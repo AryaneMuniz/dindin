@@ -6,7 +6,7 @@ App de finanças pessoais para o celular. Ao abrir, ele mostra o dia e **quanto 
 pode gastar hoje = (saldo − contas que ainda vencem − guardar/investir) ÷ dias até o próximo pagamento
 ```
 
-- Roda no navegador e pode ser instalado no celular (PWA).
+- Instalável no celular como app (PWA), abre até sem internet.
 - **Os dados ficam só no seu aparelho.** Este repositório guarda apenas o código, nenhum valor de ninguém.
 - Pagamentos configuráveis: dia fixo, último dia do mês, N-ésimo dia útil, semanal ou a cada 2 semanas, com feriados nacionais, antecipar/adiar e troca de emprego.
 
@@ -31,6 +31,10 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/calculo.js` | a conta do "pode gastar hoje" |
 | `js/compromissos.js` | o que ainda sai antes do próximo pagamento (contas, faturas, metas) |
 | `js/acoes.js` | marcar como pago, receber pagamento, ajustar saldo |
+| `js/lancar.js` | tela "Gastei / Entrou" (valor, categoria, débito ou crédito, parcelas) |
+| `js/gastos.js` | gastos do mês: por categoria, crédito × débito, lista com apagar |
+| `js/lancamentos.js` | o que cada lançamento faz no saldo e nas faturas (e como desfazer) |
+| `js/cartoes.js` | em qual fatura cai a compra (fechamento/vencimento) e as parcelas |
 | `js/dinheiro.js` | "1.234,56" ↔ centavos ↔ "R$" |
 | `js/armazenamento.js` | guarda tudo no aparelho (localStorage), backup |
 | `testes/` | testes automáticos (`node --test`) |

@@ -8,6 +8,9 @@
 //   config → o que a pessoa ESCOLHEU (pagamentos, cartões, contas, metas, categorias)
 //   estado → o que ACONTECEU (saldo, contas marcadas como pagas, pagamentos recebidos)
 
+import { hoje } from "./datas.js";
+import { faturaAtual } from "./cartoes.js";
+
 const CHAVE_CONFIG = "dindin.config";
 const CHAVE_ESTADO = "dindin.estado";
 export const VERSAO = 1;
@@ -21,13 +24,38 @@ function ler(chave) {
 }
 
 export function estadoVazio() {
-  return { saldo: { valor: 0, em: null }, pagos: {}, recebidos: {}, reserva: 0, investido: 0 };
+  return {
+    saldo: { valor: 0, em: null }, pagos: {}, recebidos: {}, reserva: 0, investido: 0,
+    lancamentos: [], // gastos e entradas (Etapa 3)
+    faturas: {},     // { cartaoId: { "2027-01-10": valorEmCentavos } }
+  };
+}
+
+/** Etapa 2 guardava o valor da fatura no cartão (config.cartoes[].fatura).
+ *  Agora cada fatura fica no estado, pelo vencimento. Esta função muda o formato
+ *  antigo para o novo uma única vez, sem perder o valor que a pessoa digitou. */
+export function migrar(config, estado, hoje) {
+  let mudou = false;
+  for (const cartao of config?.cartoes ?? []) {
+    if (!("fatura" in cartao)) continue;
+    if (cartao.fatura > 0) {
+      estado.faturas[cartao.id] ??= {};
+      estado.faturas[cartao.id][faturaAtual(cartao, hoje)] = cartao.fatura;
+    }
+    delete cartao.fatura;
+    mudou = true;
+  }
+  return mudou;
 }
 
 /** Devolve { config, estado }. config = null quer dizer: primeiro acesso. */
 export function carregar() {
   const config = ler(CHAVE_CONFIG);
   const estado = { ...estadoVazio(), ...(ler(CHAVE_ESTADO) ?? {}) };
+  if (migrar(config, estado, hoje())) {
+    salvarConfig(config);
+    salvarEstado(estado);
+  }
   return { config, estado };
 }
 

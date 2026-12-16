@@ -163,3 +163,85 @@ button, .botao {
 .botoes .primario { flex: 1; }
 .botoes.fixos { position: sticky; bottom: 12px; }
 .botoes.fixos .primario { box-shadow: 0 8px 24px #0008; }
+
+/* ---------- Etapa 3: lançar e gastos ---------- */
+main { padding-bottom: 80px; } /* espaço para o botão flutuante */
+
+.flutuante {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 16px 32px;
+  border-radius: 99px;
+  font-size: 1.1rem;
+  box-shadow: 0 10px 30px #000a;
+  z-index: 5;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(16px, env(safe-area-inset-top));
+  background: var(--ok);
+  color: #10241a;
+  font-weight: 700;
+  padding: 10px 18px;
+  border-radius: 99px;
+  box-shadow: 0 8px 24px #0008;
+  z-index: 6;
+}
+.toast[hidden] { display: none; }
+
+.valor-grande {
+  font-size: 2.4rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 18px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Botões de opção (radio) com cara de botão */
+.chips, .segmentado { border: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chips label, .segmentado label { flex-direction: row; cursor: pointer; }
+.chips input, .segmentado input { position: absolute; opacity: 0; pointer-events: none; }
+.chips span, .segmentado span {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 99px;
+  background: var(--campo);
+  border: 1px solid var(--borda);
+  color: var(--texto);
+  font-size: 0.95rem;
+}
+.chips input:checked + span, .segmentado input:checked + span {
+  background: var(--ok); color: #10241a; border-color: var(--ok); font-weight: 700;
+}
+.chips input:focus-visible + span, .segmentado input:focus-visible + span { outline: 2px solid var(--ok); outline-offset: 2px; }
+.segmentado input:disabled + span { opacity: 0.4; }
+.segmentado.largo label { flex: 1; }
+.segmentado.largo span { text-align: center; }
+
+/* Mostra só o que faz sentido para o tipo/forma escolhidos */
+.lancar:not([data-tipo="gasto"]) .so-gasto,
+.lancar:not([data-forma="credito"]) .so-credito { display: none; }
+.so-credito { display: flex; flex-direction: column; gap: 10px; }
+.info-fatura { color: var(--ok); }
+
+.lancamentos { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.lancamentos li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.lancamentos li:last-child { border-bottom: none; }
+.lancamentos .nome { flex: 1; display: flex; flex-direction: column; }
+.lancamentos li.entrada strong { color: var(--ok); }
+.apagar { background: none; color: var(--apagado); padding: 6px 8px; font-size: 1.1rem; min-width: 36px; }
+.apagar[data-armado="1"] { color: var(--perigo); font-size: 0.85rem; }
+
+.mes { align-items: center; }
+.nome-mes::first-letter { text-transform: uppercase; }
+.categoria { display: flex; flex-direction: column; gap: 4px; }
+.dia::first-letter { text-transform: uppercase; }
+/* O radio escondido fica preso dentro do botão (sem isso ele "vaza" e cria rolagem lateral) */
+.chips label, .segmentado label { position: relative; }
+.chips input, .segmentado input { width: 1px; height: 1px; padding: 0; }
+.segmentado.largo span { width: 100%; }

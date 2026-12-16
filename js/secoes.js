@@ -7,6 +7,8 @@
 
 import { esc, opcoes, novoId, $, $$ } from "./ui.js";
 import { paraCentavos, paraCampo } from "./dinheiro.js";
+import { faturaAtual } from "./cartoes.js";
+import { hoje } from "./datas.js";
 
 export const CATEGORIAS_PADRAO = [
   "Mercado", "Comida fora", "Transporte", "Casa", "Saúde", "Pet", "Lazer", "Compras", "Beleza", "Outros",
@@ -40,13 +42,14 @@ function linhaPagamento(p = {}) {
   </fieldset>`;
 }
 
-function linhaCartao(c = {}) {
+function linhaCartao(c = {}, rascunho) {
+  const valorAgora = c.id && c.fechamento ? rascunho.estado.faturas?.[c.id]?.[faturaAtual(c, hoje())] ?? 0 : 0;
   return `
   <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
     <label>Nome do cartão<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Cartão roxo"></label>
     <label>Dia do fechamento<input name="fechamento" type="number" min="1" max="31" inputmode="numeric" value="${c.fechamento ?? ""}"></label>
     <label>Dia do vencimento<input name="vencimento" type="number" min="1" max="31" inputmode="numeric" value="${c.vencimento ?? ""}"></label>
-    <label>Quanto tem na fatura agora<input name="fatura" inputmode="decimal" value="${paraCampo(c.fatura ?? 0)}"></label>
+    <label>Quanto tem na fatura aberta agora<input name="fatura" inputmode="decimal" value="${paraCampo(valorAgora)}"></label>
     <button type="button" class="remover" data-acao="remover">Remover</button>
   </fieldset>`;
 }
@@ -156,9 +159,12 @@ export const SECOES = [
           id, nome,
           fechamento: numero(campo("fechamento")),
           vencimento: numero(campo("vencimento")),
-          fatura: paraCentavos(campo("fatura")) ?? 0,
         };
         if (!diaValido(c.fechamento) || !diaValido(c.vencimento)) return `"${nome}": informe os dias de fechamento e vencimento (1 a 31).`;
+        // O valor digitado é o da fatura aberta agora: grava no estado, pelo vencimento.
+        r.estado.faturas ??= {};
+        r.estado.faturas[id] ??= {};
+        r.estado.faturas[id][faturaAtual(c, hoje())] = paraCentavos(campo("fatura")) ?? 0;
         novos.push(c);
       }
       r.config.cartoes = novos;

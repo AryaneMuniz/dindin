@@ -18,8 +18,8 @@ export function marcarPago({ config, estado, item, hoje }) {
   est.saldo = { valor: est.saldo.valor - item.valor, em: chave(hoje) };
   est.pagos[item.id] = { valor: item.valor, em: chave(hoje) };
   if (item.tipo === "fatura") {
-    const cartao = cfg.cartoes.find((c) => c.id === item.cartaoId);
-    if (cartao) cartao.fatura = 0; // fatura paga começa do zero
+    est.faturas[item.cartaoId] ??= {};
+    est.faturas[item.cartaoId][item.venc] = 0; // fatura paga zera
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) + item.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) + item.valor;
@@ -35,8 +35,8 @@ export function desmarcarPago({ config, estado, item, hoje }) {
   est.saldo = { valor: est.saldo.valor + registro.valor, em: chave(hoje) };
   delete est.pagos[item.id];
   if (item.tipo === "fatura") {
-    const cartao = cfg.cartoes.find((c) => c.id === item.cartaoId);
-    if (cartao) cartao.fatura = (cartao.fatura ?? 0) + registro.valor;
+    est.faturas[item.cartaoId] ??= {};
+    est.faturas[item.cartaoId][item.venc] = (est.faturas[item.cartaoId][item.venc] ?? 0) + registro.valor;
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) - registro.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) - registro.valor;

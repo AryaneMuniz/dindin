@@ -6,9 +6,16 @@ import { calcularDia } from "./calculo.js";
 import { listarCompromissos, totalPendente } from "./compromissos.js";
 import { marcarPago, desmarcarPago, receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
+import { gastoDoDia, parcelasFuturas, removerLancamento } from "./lancamentos.js";
+import { itemHtml } from "./gastos.js";
 import { esc, $, diaExtenso, diaCurto } from "./ui.js";
 
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
+let aviso = ""; // mensagem rápida ("R$ 30 lançado ✓") mostrada na próxima vez que a tela abrir
+
+export function avisar(mensagem) {
+  aviso = mensagem;
+}
 
 export function mostrarInicio(raiz, irPara) {
   let { config, estado } = carregar();
@@ -29,7 +36,7 @@ export function mostrarInicio(raiz, irPara) {
     hoje: dataHoje,
     dataProximoPagamento: proximo.data,
     saldo: estado.saldo.valor,
-    gastoHoje: 0, // Etapa 3: soma dos gastos lançados hoje
+    gastoHoje: gastoDoDia({ config, estado, hoje: dataHoje }),
     compromissos: totalPendente(compromissos),
   });
 
@@ -47,6 +54,11 @@ export function mostrarInicio(raiz, irPara) {
   }
   const plural = r.dias === 1 ? "dia" : "dias";
   const reservaAlvo = config.metas?.reservaAlvo ?? 0;
+  const deHoje = estado.lancamentos.filter((l) => l.data === chave(dataHoje)).reverse();
+  const futuras = parcelasFuturas({ config, estado, hoje: dataHoje });
+  const nomesCartoes = new Map((config.cartoes ?? []).map((c) => [c.id, c.nome]));
+  const mensagem = aviso;
+  aviso = "";
 
   raiz.innerHTML = `
     <header class="topo linha-topo">
@@ -91,6 +103,13 @@ export function mostrarInicio(raiz, irPara) {
       <div class="linha-bloco"><span>Reservado (abaixo)</span><strong>− ${reais(totalPendente(compromissos))}</strong></div>
       <div class="linha-bloco"><span>Livre até o pagamento</span><strong>${reais(r.livre)}</strong></div>
       <div class="linha-bloco"><span>Valor por dia</span><strong>${reais(Math.max(0, r.porDia))}</strong></div>
+      <div class="linha-bloco"><span>Já gastei hoje</span><strong>${reais(gastoDoDia({ config, estado, hoje: dataHoje }))}</strong></div>
+    </section>
+
+    <section class="bloco">
+      <div class="linha-topo"><h2>Hoje</h2><button type="button" class="link pequeno" data-nav="gastos">ver gastos do mês →</button></div>
+      ${deHoje.length ? `<ul class="lancamentos">${deHoje.map((l) => itemHtml(l, nomesCartoes)).join("")}</ul>`
+        : '<p class="apagado pequeno">Nada lançado hoje. Toque em <strong>+ Gastei</strong> quando gastar.</p>'}
     </section>
 
     <section class="bloco">
@@ -105,6 +124,7 @@ export function mostrarInicio(raiz, irPara) {
         </li>`).join("")}
       </ul>
       ${compromissos.length ? '<p class="pequeno apagado">Marque quando pagar ou separar: o valor sai do saldo e da lista ao mesmo tempo, então o "pode gastar" não muda.</p>' : ""}
+      ${futuras > 0 ? `<div class="linha-bloco pequeno"><span>Parcelas em faturas futuras</span><strong>${reais(futuras)}</strong></div>` : ""}
     </section>
 
     ${reservaAlvo > 0 ? `
@@ -114,7 +134,12 @@ export function mostrarInicio(raiz, irPara) {
       ${estado.reserva >= reservaAlvo ? '<p class="pequeno">🎉 Reserva completa! Agora pode investir.</p>' : ""}
     </section>` : ""}
 
-    <p class="periodo">${atual ? `Período do ${esc(atual.regra.nome)} (desde ${diaCurto.format(atual.data)})` : ""}</p>`;
+    <p class="periodo">${atual ? `Período do ${esc(atual.regra.nome)} (desde ${diaCurto.format(atual.data)})` : ""}</p>
+
+    <button type="button" class="primario flutuante" data-nav="lancar">+ Gastei</button>
+    ${mensagem ? `<p class="toast" role="status">${esc(mensagem)}</p>` : ""}`;
+
+  if (mensagem) setTimeout(() => { const t = $(".toast", raiz); if (t) t.hidden = true; }, 2500);
 
   // ---------- interações ----------
   const salvarEAtualizar = (novo) => {
@@ -129,7 +154,19 @@ export function mostrarInicio(raiz, irPara) {
   };
 
   raiz.onclick = (e) => {
-    if (e.target.closest('[data-nav="config"]')) return irPara("config");
+    const nav = e.target.closest("[data-nav]")?.dataset.nav;
+    if (nav) return irPara(nav);
+    const apagar = e.target.closest("[data-apagar]");
+    if (apagar) {
+      // 1º toque arma, 2º toque (em até 3 s) apaga — sem janela de confirmação.
+      if (apagar.dataset.armado !== "1") {
+        apagar.dataset.armado = "1";
+        apagar.textContent = "Apagar?";
+        setTimeout(() => { apagar.dataset.armado = ""; apagar.textContent = "×"; }, 3000);
+        return;
+      }
+      return salvarEAtualizar({ estado: removerLancamento({ estado, id: apagar.dataset.apagar }) });
+    }
     const acao = e.target.closest("[data-acao]")?.dataset.acao;
     if (acao === "recebi") salvarEAtualizar({ estado: receber({ estado, pagamento: atual, valor: atual.regra.valor, hoje: dataHoje }) });
     if (acao === "ainda-nao") { escondidos.add(chaveAtual); mostrarInicio(raiz, irPara); }

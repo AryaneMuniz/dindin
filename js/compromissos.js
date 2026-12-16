@@ -9,19 +9,10 @@
 //    ser paga, mesmo que vença depois do próximo pagamento — o dinheiro já foi.
 //  - meta: guardar / investir, no período do pagamento escolhido para isso.
 
-import { chave, criarData, somarDias, ultimoDiaDoMes } from "./datas.js";
+import { chave, lerChave, somarDias, proximoDiaDoMes } from "./datas.js";
+import { faturaAtual } from "./cartoes.js";
 
-/** A primeira data >= `de` em que cai o "dia X" de um mês (dia 31 em mês curto = último dia). */
-export function proximoDiaDoMes(dia, de) {
-  for (let i = 0; i < 3; i++) {
-    const inicioDoMes = new Date(de.getFullYear(), de.getMonth() + i, 1);
-    const ano = inicioDoMes.getFullYear();
-    const mes = inicioDoMes.getMonth() + 1;
-    const data = criarData(ano, mes, Math.min(dia, ultimoDiaDoMes(ano, mes)));
-    if (data >= de) return data;
-  }
-  return null;
-}
+export { proximoDiaDoMes }; // continua disponível por aqui (testes antigos usam)
 
 export function reservaCompleta(config, estado) {
   const alvo = config.metas?.reservaAlvo ?? 0;
@@ -55,15 +46,21 @@ export function listarCompromissos({ config, estado, hoje, atual, proximo }) {
   }
 
   // ---- faturas ----
+  // Cada fatura é guardada pelo vencimento: estado.faturas[cartaoId]["2027-01-10"] = valor.
+  // Contam as faturas até a ATUAL (inclusive as fechadas e ainda não pagas).
+  // As depois dela só têm parcelas futuras: aparecem à parte, não pesam no dia a dia.
   for (const cartao of config.cartoes ?? []) {
-    const data = proximoDiaDoMes(cartao.vencimento, hoje);
-    const id = `fatura:${cartao.id}:${chave(data)}`;
-    const pago = pagos[id];
-    if (!pago && !(cartao.fatura > 0)) continue; // fatura zerada não é compromisso
-    lista.push({
-      id, tipo: "fatura", nome: `Fatura ${cartao.nome}`, cartaoId: cartao.id,
-      valor: pago ? pago.valor : cartao.fatura, data, pago: Boolean(pago),
-    });
+    const limite = faturaAtual(cartao, hoje);
+    for (const [venc, valor] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
+      if (venc > limite) continue;
+      const id = `fatura:${cartao.id}:${venc}`;
+      const pago = pagos[id];
+      if (pago ? venc < chave(inicioPeriodo) : !(valor > 0)) continue; // paga antiga ou zerada: some
+      lista.push({
+        id, tipo: "fatura", nome: `Fatura ${cartao.nome}`, cartaoId: cartao.id, venc,
+        valor: pago ? pago.valor : valor, data: lerChave(venc), pago: Boolean(pago),
+      });
+    }
   }
 
   // ---- metas (guardar / investir) ----
