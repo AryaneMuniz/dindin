@@ -47,7 +47,7 @@ export function mostrarContas(raiz) {
   const grupoHtml = (g, sub = false) => `
     ${sub ? '<div class="sub">' : `<section class="bloco grupo-atrasado"><div class="linha-topo">`}
         <h2>${g.atrasadas ? `${icone("alerta")} Atrasadas` : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
-        <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${numero(`grupo:${g.atrasadas ? "atrasadas" : g.pagamento.data.getTime()}`, g.falta)}` : "tudo pago"}</strong>
+        ${g.itens.length === 1 && g.falta ? "" : `<strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${numero(`grupo:${g.atrasadas ? "atrasadas" : g.pagamento.data.getTime()}`, g.falta)}` : "tudo pago"}</strong>`}
       </div>
       <ul class="compromissos">${[...g.itens].sort((a, b) => a.pago - b.pago).map(linha).join("")}</ul>
     ${sub ? "" : "</section>"}`;

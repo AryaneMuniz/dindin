@@ -19,6 +19,7 @@ const CONHECIDAS = {
   "beleza": ["brilho", 5],
   "outros": ["etiqueta", 0],
   "entrada": ["entrada", 6],
+  "me devem": ["pessoa", 7],
 };
 
 /** Categoria criada pela pessoa: cor fixa tirada do nome (o mesmo nome dá sempre a mesma cor). */

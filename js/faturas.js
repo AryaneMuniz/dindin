@@ -50,19 +50,10 @@ export function mostrarFaturas(raiz) {
     ${seletorPagar("faturas")}
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
-    <div class="resumo-topo"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong></div>`}
+    <div class="resumo-topo"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong>
+      ${preso.length ? `<small>+ ${reais(totalPreso)} já comprometido em parcelas, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</small>` : ""}</div>`}
 
-    ${preso.length ? `
-    <section class="bloco">
-      <div class="linha-topo"><h2>Já comprometido</h2><strong>${reais(totalPreso)}</strong></div>
-      <ul class="comprometido">${preso.slice(0, 6).map((p) => {
-        const [a, mm] = p.anoMes.split("-").map(Number);
-        return `
-        <li><span>${mesCurto.format(new Date(a, mm - 1, 1)).replace(". de ", "/").replace(" de ", "/")}</span>
-          <strong>${reais(p.valor)}</strong></li>`;
-      }).join("")}</ul>
-      ${preso.length > 6 ? `<p class="pequeno apagado">e mais ${preso.length - 6} ${preso.length - 6 === 1 ? "mês" : "meses"}, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</p>` : ""}
-    </section>` : ""}
+
 
     ${porMes.size ? `
     <section class="bloco lista">${[...porMes].map(([m, faturas]) => {

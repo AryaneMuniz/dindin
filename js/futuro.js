@@ -69,8 +69,15 @@ export function mostrarFuturo(raiz) {
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
       <p class="valor">${numero("futuro-final", r.saldoFinal)}</p>
       <p class="proximo">${gastoDiario ? `gastando ${reais(gastoDiario)} por dia${origem ? ` <small>(${origem})</small>` : ""}` : "sem contar o gasto do dia a dia"}</p>
-      <p class="proximo">${r.menor < 0 ? icone("alerta") : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
+      ${r.menor < 0 ? "" : `<p class="proximo">Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>`}
     </section>
+
+    ${r.menor < 0 ? `
+    <section class="bloco atencao">
+      <ul class="avisos"><li class="urgente"><button type="button" class="ir aviso-linha" data-ir-dia="${chave(r.menorDia)}">
+        ${icone("alerta")}<span class="nome">Falta dinheiro em ${diaCurto.format(r.menorDia)}<small>toque para ver o que cai nesse dia</small></span>
+        <span>${reais(r.menor)}</span></button></li></ul>
+    </section>` : ""}
 
     <section class="bloco">
       ${graficoSaldo(r.meses.map((m) => ({ rotulo: new Date(m.ano, m.mes - 1, 1), valor: m.saldoFim })),
@@ -78,8 +85,8 @@ export function mostrarFuturo(raiz) {
     </section>
 
     <section class="bloco">
-      <h2>Gasto por dia</h2>
-      <p class="pequeno apagado">${seguro > 0 ? `Para não ficar no vermelho até ${dataLonga.format(ate)}: até <strong>${reais(seguro)}</strong> por dia.` : "Mesmo sem gastar nada, o saldo fica negativo em algum dia."}</p>
+      <h2>Simular gasto por dia</h2>
+      <p class="pequeno apagado">${seguro > 0 ? `Para não ficar no vermelho até ${dataLonga.format(ate)}: até <strong>${reais(seguro)}</strong> por dia.` : `Mesmo gastando zero, falta dinheiro em ${diaCurto.format(r.menorDia)}: as contas desse dia chegam antes do dinheiro.`}</p>
       <form class="inline" data-form="diario">
         <input name="valor" inputmode="decimal" value="${paraCampo(gastoDiario)}" aria-label="Gasto por dia">
         <button class="secundario">Usar</button>
@@ -148,6 +155,8 @@ export function mostrarFuturo(raiz) {
   };
 
   raiz.onclick = (e) => {
+    const dia = e.target.closest("[data-ir-dia]")?.dataset.irDia;
+    if (dia) { focar({ tipo: "dia", data: dia }); return mostrarFuturo(raiz); }
     const ponto = e.target.closest("[data-ponto]")?.dataset.ponto;
     if (ponto !== undefined) { pontoVisto = Number(ponto); return mostrarFuturo(raiz); }
     const ev = e.target.closest("tr[data-tipo]");

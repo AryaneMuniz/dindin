@@ -19,6 +19,7 @@ import { numero, barra, focar } from "./movimento.js";
 import { avisosDeLimite } from "./sugestao.js";
 import { emAberto, receberDivida, apagarDivida } from "./devem.js";
 import { sequencia, anotarCombinado } from "./resumo.js";
+import { seloCategoria } from "./categorias.js";
 
 let pagandoAviso = null; // id da conta do aviso que está perguntando "paguei"
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
@@ -223,26 +224,20 @@ export function mostrarInicio(raiz, irPara) {
       <ul class="lancamentos">${deHoje.map((l) => itemHtml(l, nomesCartoes)).join("")}</ul>
     </section>` : ""}
 
-    ${devendo.length ? `
+    ${devendo.length || futuras.length ? `
     <section class="bloco">
-      <div class="linha-topo"><h2>Me devem</h2><strong>${numero("devem", totalDevem)}</strong></div>
-      <ul class="lancamentos">${devendo.map((d) => `
-        <li class="entrada">
-          <span class="nome">${esc(d.pessoa)}<small>${esc(d.descricao)} · ${diaCurto.format(lerChave(d.data))}</small></span>
-          <strong>${reais(d.valor)}</strong>
-          <button type="button" class="paguei" data-recebi-divida="${esc(d.id)}">recebi</button>
-          <button type="button" class="apagar" data-apagar-divida="${esc(d.id)}" aria-label="Apagar">×</button>
-        </li>`).join("")}</ul>
-    </section>` : ""}
-
-    ${futuras.length ? `
-    <section class="bloco">
-      <div class="linha-topo"><h2>Vai entrar</h2><button type="button" class="link pequeno" data-nav="entrada">+ programar</button></div>
+      <div class="linha-topo"><h2>A receber</h2><button type="button" class="link pequeno" data-nav="entrada">+ programar</button></div>
       <ul class="lancamentos">${futuras.map((e) => `
-        <li class="entrada">
+        <li class="entrada">${seloCategoria("entrada")}
           <span class="nome">${esc(e.nome)}<small>${diaCurto.format(e.dataObj)}</small></span>
           <strong>+ ${reais(e.valor)}</strong>
           <button type="button" class="apagar" data-apagar-prog="${esc(e.id)}" aria-label="Apagar entrada programada">×</button>
+        </li>`).join("")}${devendo.map((d) => `
+        <li class="entrada">${seloCategoria("me devem")}
+          <span class="nome">${esc(d.pessoa)}<small>te deve · ${esc(d.descricao)}</small></span>
+          <strong>${reais(d.valor)}</strong>
+          <button type="button" class="paguei" data-recebi-divida="${esc(d.id)}">recebi</button>
+          <button type="button" class="apagar" data-apagar-divida="${esc(d.id)}" aria-label="Apagar">×</button>
         </li>`).join("")}</ul>
     </section>` : ""}
 

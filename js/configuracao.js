@@ -12,6 +12,7 @@ import { itensAPagar } from "./projecao.js";
 import { esc, $, $$, diaCurto } from "./ui.js";
 import { travaLigada, ligarTrava, desligarTrava, temBiometria } from "./trava.js";
 import { TEMAS, temaEscolhido, escolherTema } from "./tema.js";
+import { baixarCsv } from "./planilha.js";
 import { lerExtrato, conferir, desdeQueUsa } from "./extrato.js";
 import { preencher } from "./lancar.js";
 
@@ -180,7 +181,7 @@ const GRUPOS = [
     ["nome", "pessoa", "Seu nome"],
     ["tema", "sol", "Aparência"],
     ["categorias", "etiqueta", "Categorias"],
-    ["backup", "baixar", "Backup"],
+    ["backup", "baixar", "Backup e planilha"],
     ["trava", "cadeado", "Bloqueio com Face ID"],
   ] },
 ];
@@ -382,16 +383,25 @@ async function telaTrava(raiz) {
 function telaBackup(raiz) {
   const { estado } = carregar();
   raiz.innerHTML = `
-    ${cabecalho("Backup")}
+    ${cabecalho("Backup e planilha")}
     <section class="secao">
       <p class="ajuda">Seus dados ficam só neste aparelho. ${estado.ultimoBackup ? `Último backup: ${curta(estado.ultimoBackup)}.` : "Você ainda não fez nenhum."}
         No iPhone, escolha <strong>Salvar em Arquivos → iCloud Drive</strong>: assim o backup fica na nuvem.</p>
       <button type="button" class="primario" data-nav="exportar">Fazer backup</button>
       <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-nav="importar" hidden></label>
       <p class="erro aviso-backup" hidden></p>
+    </section>
+    <section class="secao">
+      <p class="ajuda">Todos os lançamentos numa planilha (abre no Excel, Numbers ou Google Planilhas).</p>
+      <button type="button" class="secundario" data-nav="planilha">Exportar planilha</button>
     </section>`;
 
   raiz.onclick = async (e) => {
+    if (e.target.closest("[data-nav]")?.dataset.nav === "planilha") {
+      const { config, estado: est } = carregar();
+      if (await baixarCsv({ config, estado: est, hoje: new Date().toLocaleDateString("sv-SE") })) { salvoAgora = "Planilha exportada ✓"; location.hash = "#config"; }
+      return;
+    }
     if (e.target.closest("[data-nav]")?.dataset.nav !== "exportar") return;
     if (!(await baixarBackup())) return; // cancelou
     salvoAgora = "Backup feito ✓";

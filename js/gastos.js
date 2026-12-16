@@ -67,6 +67,15 @@ export function mostrarGastos(raiz, irPara) {
   const doAno = verAno ? resumoDoAno({ estado, ano }) : null;
   const nomeMesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
+  // Ritmo: só no mês atual e depois do dia 5 (antes disso a conta engana).
+  const mesAtual = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
+  const diasNoMes = new Date(ano, mes, 0).getDate();
+  // Compra parcelada é planejada (não se repete todo dia): entra uma vez só, fora da média.
+  const parcelado = gastos.filter((l) => l.parcelas?.length > 1).reduce((s, l) => s + l.valor, 0);
+  const comum = total - parcelado;
+  const ritmo = mesVisto === mesAtual && h.getDate() >= 5 && h.getDate() < diasNoMes && comum > 0
+    ? Math.round((comum / h.getDate() * diasNoMes + parcelado) / 1000) * 1000 : 0;
+
   /** Gráfico dos últimos 6 meses da categoria escolhida. Tocar numa barra abre aquele mês. */
   const historicoHtml = (cat) => {
     const h = historicoCategoria({ estado, categoria: cat, anoMes: mesVisto });
@@ -115,7 +124,8 @@ export function mostrarGastos(raiz, irPara) {
 
     <section class="bloco">
       <div class="resumo-topo"><span>Gastei no mês</span><strong>${numero(`gastos:${mesVisto}`, total)}</strong>
-        ${noCredito.length ? `<small>${reais(noCredito.reduce((s, l) => s + l.valor, 0))} no crédito</small>` : ""}</div>
+        ${noCredito.length ? `<small>${reais(noCredito.reduce((s, l) => s + l.valor, 0))} no crédito</small>` : ""}
+        ${ritmo ? `<small>no ritmo de agora, fecha o mês em uns <b>${reais(ritmo)}</b></small>` : ""}</div>
       ${categorias.map(([cat, v]) => {
         const lim = limites[cat];
         const uso = lim ? v / lim : null;

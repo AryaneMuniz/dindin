@@ -815,3 +815,8 @@ html { transition: background-color .25s; }
 .lancar .chips span.selo-cat { display: inline-grid; padding: 0; border: none; font-size: inherit;
   background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
 .lancar .chips input:checked + span .selo-cat { background: var(--sobre-ok); color: var(--c); }
+
+/* ---------- Aba por aba (16/12) ---------- */
+.resumo-topo > small + small { margin-top: 2px; }
+.resumo-topo b { color: var(--texto); }
+.cartao + .atencao { margin-top: -4px; }
