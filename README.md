@@ -35,7 +35,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/compromissos.js` | versão antiga da lista de compromissos (a tela só usa `entradasAReceber` daqui) |
 | `js/acoes.js` | marcar como pago, receber pagamento, ajustar saldo |
 | `js/lancar.js` | tela "Gastei / Entrou" (valor, categoria, débito ou crédito, parcelas) |
-| `js/gastos.js` | gastos do mês: resumo do mês/ano, por categoria com limite, crédito × débito, lista com apagar |
+| `js/gastos.js` | gastos do mês: resumo do mês/ano, por categoria com limite e comparação com o mês anterior, busca, lista (tocar edita, × apaga) |
 | `js/pagar.js` | a pergunta "paguei" (valor pago e se tira do saldo), usada na aba Pagar e no aviso da tela Hoje |
 | `js/contas.js` | aba Contas: contas e faturas separadas pelo pagamento que paga cada uma, marcar como pago |
 | `js/faturas.js` | aba Faturas: faturas mês a mês pelo vencimento, compras e parcelas, "paguei", parcela de antes do app |

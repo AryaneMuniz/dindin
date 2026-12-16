@@ -548,3 +548,16 @@ body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos .primario { f
 .campo-valor { position: relative; display: block; }
 .campo-valor > span { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 1.3rem; font-weight: 700; color: var(--apagado); pointer-events: none; }
 .campo-valor .valor-grande { width: 100%; }
+
+/* ---------- Leva 2 ---------- */
+/* lançamento tocável (abre para editar) */
+button.nome.editar { background: none; border: none; padding: 0; color: var(--texto); font: inherit; text-align: left;
+  display: flex; flex-direction: column; flex: 1; min-width: 0; cursor: pointer; }
+button.nome.editar small { color: var(--apagado); }
+/* busca em Gastos */
+.busca input { border-radius: 99px; padding-left: 16px; }
+/* comparação com o mês anterior */
+.variacao { margin-left: 6px; font-size: 0.75rem; white-space: nowrap; }
+.variacao.subiu { color: var(--alerta); }
+.variacao.caiu { color: var(--ok); }
+.segmentado[hidden] { display: none; }

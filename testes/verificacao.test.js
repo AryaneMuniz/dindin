@@ -167,3 +167,37 @@ test("configuração inicial: conta vale desde o começo do período (para o 'j�
   const esperado = k(atual([sal, adi], h())?.data ?? h());
   assert.equal(r.config.contasFixas[0].desde, esperado);
 });
+
+test("editar lançamento: débito → crédito em 2x ajusta saldo e faturas", async () => {
+  const { editarLancamento } = await import("../js/lancamentos.js");
+  const config = { pagamentos: [sal], cartoes: [{ id: "c", nome: "C", fechamento: 25, vencimento: 5 }], contasFixas: [], metas: {} };
+  let e = adicionarLancamento({ config, estado: vazio(), dados: { id: "g", tipo: "gasto", forma: "debito", data: "2026-12-16", valor: 5000, categoria: "X", criadoEm: "t" } });
+  assert.equal(e.saldo.valor, 195000);
+  e = editarLancamento({ config, estado: e, id: "g", dados: { tipo: "gasto", forma: "credito", cartaoId: "c", nParcelas: 2, data: "2026-12-16", valor: 8000, categoria: "Y" } });
+  assert.equal(e.saldo.valor, 200000);                       // débito desfeito
+  assert.deepEqual(e.faturas.c, { "2027-01-05": 4000, "2027-02-05": 4000 });
+  assert.equal(e.lancamentos.length, 1);
+  assert.equal(e.lancamentos[0].criadoEm, "t");
+});
+
+test("editar a entrada de uma programada recebida: continua recebida, com o valor novo", async () => {
+  const { editarLancamento } = await import("../js/lancamentos.js");
+  let e = adicionarLancamento({ config: { cartoes: [] }, estado: vazio({ recebidos: { "prog:x": { valor: 5000, em: "2026-12-16" } } }),
+    dados: { id: "l", tipo: "entrada", data: "2026-12-16", valor: 5000, origem: "prog:x" } });
+  e = editarLancamento({ config: { cartoes: [] }, estado: e, id: "l", dados: { tipo: "entrada", data: "2026-12-16", valor: 7000 } });
+  assert.equal(e.recebidos["prog:x"].valor, 7000);
+  assert.equal(e.saldo.valor, 207000);
+  assert.equal(e.lancamentos[0].origem, "prog:x");
+});
+
+test("comparar com o mês anterior: no mês corrente, só até o mesmo dia", async () => {
+  const { compararComMesAnterior } = await import("../js/resumo.js");
+  const g = (data, valor) => ({ tipo: "gasto", categoria: "Comida", data, valor });
+  const estado = vazio({ lancamentos: [g("2026-11-10", 1000), g("2026-11-20", 9999), g("2026-12-05", 1300)] });
+  const c = compararComMesAnterior({ estado, anoMes: "2026-12", hoje: criarData(2026, 12, 16) });
+  assert.equal(c.anterior.get("Comida"), 1000); // 20/11 fica de fora (depois do dia 16)
+  assert.equal(c.atual.get("Comida"), 1300);
+  const jan = compararComMesAnterior({ estado, anoMes: "2026-11", hoje: criarData(2026, 12, 16) });
+  assert.equal(jan.mesAnterior, "2026-10");
+  assert.equal(jan.atual.get("Comida"), 10999); // mês que já acabou: inteiro
+});

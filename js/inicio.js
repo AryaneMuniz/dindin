@@ -11,6 +11,7 @@ import { receber, ajustarSaldo, ajustarComRecebidos, chaveRecebimento } from "./
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { gastoDoDia, removerLancamento, adicionarLancamento } from "./lancamentos.js";
 import { itemHtml } from "./gastos.js";
+import { editar } from "./lancar.js";
 import { perguntaHtml, responder } from "./pagar.js";
 import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
@@ -257,6 +258,7 @@ export function mostrarInicio(raiz, irPara) {
     const alvo = (sel) => e.target.closest(sel);
     let el;
     if ((el = alvo("[data-nav]"))) return irPara(el.dataset.nav);
+    if ((el = alvo("[data-editar]"))) { editar(el.dataset.editar, "inicio"); return irPara("lancar"); }
     if ((el = alvo("[data-paguei]"))) { pagandoAviso = lembrar[Number(el.dataset.paguei)].id; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-pagar]"))) {
       pagandoAviso = null;

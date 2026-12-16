@@ -2,7 +2,8 @@
 // com a opção de apagar um lançamento (que desfaz o efeito no saldo / na fatura).
 
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
-import { resumoDoMes, resumoDoAno } from "./resumo.js";
+import { resumoDoMes, resumoDoAno, compararComMesAnterior } from "./resumo.js";
+import { editar } from "./lancar.js";
 import { removerLancamento } from "./lancamentos.js";
 import { hoje, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
@@ -14,6 +15,10 @@ const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-d
 let mesVisto = null; // "2026-12" — lembra o mês aberto enquanto o app está aberto
 let verAno = false;    // tabela do ano (como o "Resumo Economia" da planilha)
 let editandoLimite = null; // categoria com o campo de limite aberto
+let busca = "";            // texto da busca (procura em todos os meses)
+
+/** Sem acento e minúsculo: "Saúde" acha "saude". */
+const normal = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
 export function mostrarGastos(raiz, irPara) {
@@ -38,6 +43,21 @@ export function mostrarGastos(raiz, irPara) {
   const categorias = [...porCategoria].sort((a, b) => b[1] - a[1]);
   const maior = Math.max(1, ...categorias.map(([, v]) => v));
   const res = resumoDoMes({ estado, anoMes: mesVisto });
+  const cmp = compararComMesAnterior({ estado, anoMes: mesVisto, hoje: h });
+  const nomeAnterior = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(lerChave(`${cmp.mesAnterior}-01`)).replace(".", "");
+  /** "↑ 30% vs nov" (só quando dá para comparar e a diferença é de pelo menos 10%). */
+  const variacao = (cat) => {
+    const antes = cmp.anterior.get(cat) ?? 0, agora = cmp.atual.get(cat) ?? 0;
+    if (!antes || !agora) return "";
+    const p = Math.round(((agora - antes) / antes) * 100);
+    if (Math.abs(p) < 10) return "";
+    return `<small class="variacao ${p > 0 ? "subiu" : "caiu"}">${p > 0 ? "↑" : "↓"} ${Math.abs(p)}% vs ${nomeAnterior}</small>`;
+  };
+  // Busca: em todos os meses, por categoria, descrição, cartão ou valor.
+  const termo = normal(busca.trim());
+  const achados = termo ? estado.lancamentos.filter((l) => normal([l.categoria, l.descricao, cartoes.get(l.cartaoId),
+    l.tipo === "entrada" ? "entrada" : l.forma === "credito" ? "credito" : "debito pix", reais(l.valor)].join(" ")).includes(termo))
+    .sort((a, b) => b.data.localeCompare(a.data)) : null;
   const doAno = verAno ? resumoDoAno({ estado, ano }) : null;
   const nomeMesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
@@ -84,7 +104,7 @@ export function mostrarGastos(raiz, irPara) {
         const estadoBarra = uso == null ? "" : uso > 1 ? "passou" : uso >= 0.8 ? "perto" : "";
         return `
         <div class="categoria">
-          <div class="linha-bloco"><button type="button" class="link-cat" data-limite="${esc(cat)}">${esc(cat)}</button>
+          <div class="linha-bloco"><span><button type="button" class="link-cat" data-limite="${esc(cat)}">${esc(cat)}</button> ${variacao(cat)}</span>
             <strong>${reais(v)}${lim ? ` <small>de ${reais(lim)}</small>` : ""}</strong></div>
           <div class="progresso ${estadoBarra}"><span style="width:${Math.min(100, (lim ? uso : v / maior) * 100)}%"></span></div>
           ${uso > 1 ? `<p class="pequeno negativo">Passou ${reais(v - lim)} do limite</p>` : ""}
@@ -99,14 +119,34 @@ export function mostrarGastos(raiz, irPara) {
       ${gastos.length ? "" : '<p class="apagado pequeno">Nenhum gasto lançado neste mês.</p>'}
     </section>
 
-    ${[...porDia].map(([data, itens]) => `
+    <form class="busca" data-form="busca" role="search">
+      <input name="busca" type="search" placeholder="Buscar em todos os meses" value="${esc(busca)}" aria-label="Buscar lançamentos" autocomplete="off">
+    </form>
+
+    ${achados ? `
+    <section class="bloco">
+      <div class="linha-topo"><h2>${achados.length} encontrado${achados.length === 1 ? "" : "s"}</h2>
+        <strong>${reais(achados.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.valor, 0))}</strong></div>
+      <ul class="lancamentos">${achados.map((l) => itemHtml(l, cartoes, true)).join("")}</ul>
+    </section>` : [...porDia].map(([data, itens]) => `
     <section class="bloco">
       <h2 class="dia">${diaSemana.format(lerChave(data))}</h2>
       <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>
     </section>`).join("")}`;
 
+  // Busca: refaz a tela a cada letra e devolve o cursor para o campo.
+  raiz.oninput = (e) => {
+    if (e.target.name !== "busca") return;
+    busca = e.target.value;
+    mostrarGastos(raiz, irPara);
+    const campo = $('[name="busca"]', raiz);
+    campo.focus();
+    campo.setSelectionRange(campo.value.length, campo.value.length);
+  };
+
   raiz.onsubmit = (e) => {
     e.preventDefault();
+    if (e.target.dataset.form === "busca") return document.activeElement?.blur(); // "buscar" no teclado fecha o teclado
     if (e.target.dataset.form !== "limite") return;
     const v = paraCentavos(e.target.valor.value) ?? 0;
     const novo = structuredClone(config);
@@ -121,6 +161,8 @@ export function mostrarGastos(raiz, irPara) {
   raiz.onclick = (e) => {
     if (e.target.closest('[data-nav="voltar"]')) return irPara("inicio");
     if (e.target.closest('[data-acao="ano"]')) { verAno = !verAno; return mostrarGastos(raiz, irPara); }
+    const editarId = e.target.closest("[data-editar]")?.dataset.editar;
+    if (editarId) { editar(editarId, "gastos"); return irPara("lancar"); }
     const cat = e.target.closest("[data-limite]")?.dataset.limite;
     if (cat !== undefined) { editandoLimite = editandoLimite === cat ? null : cat; return mostrarGastos(raiz, irPara); }
     const passo = e.target.closest("[data-mes]")?.dataset.mes;
@@ -146,9 +188,10 @@ export function mostrarGastos(raiz, irPara) {
 }
 
 /** Uma linha da lista (também usada na tela inicial, em "Hoje"). */
-export function itemHtml(l, cartoes) {
+export function itemHtml(l, cartoes, comData = false) {
   const titulo = l.tipo === "entrada" ? "Entrada" : l.categoria;
   const detalhe = [
+    comData ? diaCurto.format(lerChave(l.data)) : null,
     l.descricao,
     l.tipo === "entrada" ? null : l.forma === "credito"
       ? `${cartoes.get(l.cartaoId) ?? "crédito"}${l.parcelas?.length > 1 ? ` · ${l.parcelas.length}x` : ""} · fatura ${diaCurto.format(lerChave(l.parcelas[0].fatura))}`
@@ -156,7 +199,7 @@ export function itemHtml(l, cartoes) {
   ].filter(Boolean).join(" · ");
   return `
   <li class="${l.tipo}">
-    <span class="nome">${esc(titulo)}<small>${esc(detalhe)}</small></span>
+    <button type="button" class="nome editar" data-editar="${esc(l.id)}" aria-label="Editar ${esc(titulo)}">${esc(titulo)}<small>${esc(detalhe)}</small></button>
     <strong>${l.tipo === "entrada" ? "+ " : ""}${reais(l.valor)}</strong>
     <button type="button" class="apagar" data-apagar="${esc(l.id)}" aria-label="Apagar lançamento">×</button>
   </li>`;

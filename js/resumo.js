@@ -27,6 +27,34 @@ export function resumoDoMes({ estado, anoMes }) {
   return { anoMes, entradas, diaADia, credito, contas, faturas, guardado, economia: entradas > 0 ? guardado / entradas : null };
 }
 
+/** Gasto por categoria entre duas datas ("2026-12-01".."2026-12-16", inclusive). */
+export function gastoPorCategoria({ estado, de, ate }) {
+  const m = new Map();
+  for (const l of estado.lancamentos ?? []) {
+    if (l.tipo !== "gasto" || l.data < de || l.data > ate) continue;
+    m.set(l.categoria, (m.get(l.categoria) ?? 0) + l.valor);
+  }
+  return m;
+}
+
+/**
+ * Comparação justa com o mês anterior: no mês que ainda está correndo, compara só até o
+ * mesmo dia (dia 16 com dia 16); mês que já acabou, o mês inteiro.
+ * @returns {{ atual: Map, anterior: Map, ateDia: number|null, mesAnterior: "2026-11" }}
+ */
+export function compararComMesAnterior({ estado, anoMes, hoje }) {
+  const [a, m] = anoMes.split("-").map(Number);
+  const ant = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+  const hojeK = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  const ateDia = anoMes === hojeK ? hoje.getDate() : null;
+  const dd = (d) => String(d).padStart(2, "0");
+  return {
+    atual: gastoPorCategoria({ estado, de: `${anoMes}-01`, ate: `${anoMes}-${ateDia ? dd(ateDia) : "31"}` }),
+    anterior: gastoPorCategoria({ estado, de: `${ant}-01`, ate: `${ant}-${ateDia ? dd(ateDia) : "31"}` }),
+    ateDia, mesAnterior: ant,
+  };
+}
+
 export function resumoDoAno({ estado, ano }) {
   const meses = Array.from({ length: 12 }, (_, i) => resumoDoMes({ estado, anoMes: `${ano}-${String(i + 1).padStart(2, "0")}` }));
   const total = meses.reduce((t, m) => ({

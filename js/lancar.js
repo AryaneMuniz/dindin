@@ -2,7 +2,7 @@
 // abre com o teclado de números pronto, um toque na categoria, um em Salvar.
 
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
-import { adicionarLancamento } from "./lancamentos.js";
+import { adicionarLancamento, editarLancamento } from "./lancamentos.js";
 import { vencimentoDaCompra, dividirParcelas } from "./cartoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { paraCentavos, reais } from "./dinheiro.js";
@@ -15,8 +15,16 @@ const CHAVE_RASCUNHO = "dindin.rascunho.lancar";
 const lerRascunho = () => { try { return JSON.parse(localStorage.getItem(CHAVE_RASCUNHO)); } catch { return null; } };
 const limparRascunho = () => localStorage.removeItem(CHAVE_RASCUNHO);
 
+// Editar: a tela de lista chama editar(id, "gastos") e abre o #lancar já preenchido.
+let editando = null; // { id, voltar }
+export function editar(id, voltar = "inicio") { editando = { id, voltar }; }
+
 export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = {}) {
   const { config, estado } = carregar();
+  const ed = editando && estado.lancamentos.find((l) => l.id === editando.id);
+  const voltarPara = editando?.voltar ?? "inicio";
+  editando = null;
+  if (ed) tipoInicial = ed.tipo;
   const cartoes = config.cartoes ?? [];
   // Categorias que mais usa (últimos 60 dias) primeiro; o resto na ordem dos Ajustes.
   const uso = new Map();
@@ -30,10 +38,11 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   raiz.innerHTML = `
     <header class="topo linha-topo">
       <button type="button" class="link" data-nav="voltar">← Voltar</button>
+      ${ed ? '<strong class="titulo-tela">Editar</strong>' : ""}
       <div class="segmentado" role="radiogroup">
         <label><input type="radio" name="tipo" value="gasto"${tipoInicial === "gasto" ? " checked" : ""}><span>Gastei</span></label>
         <label><input type="radio" name="tipo" value="entrada"${tipoInicial === "entrada" ? " checked" : ""}><span>Entrou</span></label>
-      </div><span></span>
+      </div>${ed ? "" : "<span></span>"}
     </header>
     <form class="form lancar" data-tipo="gasto" novalidate>
       <label class="campo-valor"><span aria-hidden="true">R$</span>
@@ -73,8 +82,20 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   const form = $("form", raiz);
   const valorCampo = $('[name="valor"]', form);
 
-  // Volta o rascunho, se existir (campo por campo, pelo "name").
-  const rascunho = lerRascunho();
+  // Editando: preenche com o lançamento. Senão, volta o rascunho (campo por campo, pelo "name").
+  if (ed) {
+    $(".segmentado[role=radiogroup]", raiz).hidden = true; // gasto continua gasto
+    valorCampo.value = (ed.valor / 100).toFixed(2).replace(".", ",");
+    const marcar = (nome, v) => { const el = raiz.querySelector(`[name="${nome}"][value="${CSS.escape(v ?? "")}"]`); if (el) el.checked = true; };
+    marcar("categoria", ed.categoria);
+    marcar("forma", ed.forma ?? "debito");
+    if (ed.cartaoId) marcar("cartaoId", ed.cartaoId);
+    $('[name="parcelas"]', form).value = String(ed.parcelas?.length ?? ed.nParcelas ?? 1);
+    $('[name="descricao"]', form).value = ed.descricao ?? "";
+    $('[name="data"]', form).value = ed.data;
+    $('[name="data"]', form).max = chave(hoje()); // editar não vira entrada programada
+  }
+  const rascunho = ed ? null : lerRascunho();
   if (rascunho) {
     for (const [nome, v] of Object.entries(rascunho)) {
       for (const el of raiz.querySelectorAll(`[name="${nome}"]`)) {
@@ -85,6 +106,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     }
   }
   function guardarRascunho() {
+    if (ed) return;
     const dados = {};
     for (const el of raiz.querySelectorAll("input[name], select[name]")) {
       if (el.type === "hidden") continue;
@@ -120,7 +142,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   atualizar();
 
   raiz.addEventListener("click", (e) => {
-    if (e.target.closest('[data-nav="voltar"]')) { limparRascunho(); irPara("inicio"); }
+    if (e.target.closest('[data-nav="voltar"]')) { if (!ed) limparRascunho(); irPara(voltarPara); }
   });
 
   form.addEventListener("submit", (e) => {
@@ -134,7 +156,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     const tipo = form.dataset.tipo;
 
     // Entrada com data no futuro → entrada programada (fica na configuração, não mexe no saldo).
-    if (form.dataset.futura === "sim") {
+    if (form.dataset.futura === "sim" && !ed) {
       const novo = structuredClone(config);
       novo.entradasProgramadas = [...(novo.entradasProgramadas ?? []), {
         id: novoId(), nome: $('[name="descricao"]', form).value.trim() || "Entrada", valor, data,
@@ -157,6 +179,11 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       criadoEm: new Date().toISOString(),
     };
 
+    if (ed) {
+      salvarEstado(editarLancamento({ config, estado, id: ed.id, dados }));
+      if (voltarPara === "inicio") avisar("Alterado ✓"); // o aviso só aparece na tela Hoje
+      return irPara(voltarPara);
+    }
     const novo = adicionarLancamento({ config, estado, dados });
     if (tipo === "gasto") novo.ultimaForma = { forma, cartaoId: cartaoId ?? ultima.cartaoId };
     salvarEstado(novo);

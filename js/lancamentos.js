@@ -58,6 +58,21 @@ export function removerLancamento({ estado, id }) {
 }
 
 /**
+ * Editar = desfazer o antigo e lançar de novo com os dados novos (mesmo id e mesma hora
+ * de criação). Assim saldo e faturas ficam certos sem conta especial. Se era uma entrada
+ * programada já recebida, ela continua recebida (com o valor novo).
+ */
+export function editarLancamento({ config, estado, id, dados }) {
+  const antigo = estado.lancamentos.find((x) => x.id === id);
+  if (!antigo) return estado;
+  const sem = removerLancamento({ estado, id });
+  const est = adicionarLancamento({ config, estado: sem,
+    dados: { ...dados, id, criadoEm: antigo.criadoEm, ...(antigo.origem ? { origem: antigo.origem } : {}) } });
+  if (antigo.origem) est.recebidos[antigo.origem] = { ...(estado.recebidos?.[antigo.origem] ?? {}), valor: dados.valor };
+  return est;
+}
+
+/**
  * Quanto os lançamentos de HOJE pesam no "pode gastar hoje".
  * Débito: o valor inteiro. Crédito: só as parcelas que caem em faturas que já
  * contam (até a fatura atual) — normalmente só a 1ª parcela.
