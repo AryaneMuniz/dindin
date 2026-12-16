@@ -245,3 +245,34 @@ main { padding-bottom: 80px; } /* espaço para o botão flutuante */
 .chips label, .segmentado label { position: relative; }
 .chips input, .segmentado input { width: 1px; height: 1px; padding: 0; }
 .segmentado.largo span { width: 100%; }
+
+/* ---------- Ajustes de 16/12 ---------- */
+/* Faixa fixa do tamanho da barra de status do iPhone, com a cor do fundo:
+   o conteúdo que rola para cima passa POR BAIXO dela, em vez de ficar
+   embaralhado com a hora e a bateria. (Se a barra já for opaca, a altura é 0.) */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--fundo);
+  z-index: 10;
+}
+.toast { z-index: 11; }
+
+/* Entrada com data futura: mostra a explicação e o "contar antes" */
+.lancar:not([data-futura="sim"]) .so-futura { display: none; }
+.so-futura { display: flex; flex-direction: column; gap: 8px; }
+.info-futura { color: var(--ok); }
+
+/* Pergunta "tirar do saldo?" ao marcar uma conta */
+.pergunta {
+  background: var(--campo);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pergunta .botoes button { flex: 1 1 auto; }

@@ -97,3 +97,20 @@ export function listarCompromissos({ config, estado, hoje, atual, proximo }) {
 export function totalPendente(lista) {
   return lista.filter((c) => !c.pago).reduce((soma, c) => soma + c.valor, 0);
 }
+
+/**
+ * Entradas programadas (13º, restituição, um freela combinado...) ainda não recebidas.
+ * Cada uma: { id, nome, valor, data: "2026-12-18", contarAntes }.
+ *  - vencida: a data já chegou → o app pergunta "caiu?"
+ *  - contando: a pessoa pediu para já contar no "pode gastar" E ela cai antes do
+ *    próximo pagamento (dinheiro que só chega depois não ajuda o período atual).
+ */
+export function entradasAReceber({ config, estado, hoje, proximo }) {
+  return (config.entradasProgramadas ?? [])
+    .filter((e) => !estado.recebidos?.[`prog:${e.id}`])
+    .map((e) => {
+      const data = lerChave(e.data);
+      return { ...e, dataObj: data, vencida: data <= hoje, contando: Boolean(e.contarAntes) && data < proximo.data };
+    })
+    .sort((a, b) => a.dataObj - b.dataObj);
+}

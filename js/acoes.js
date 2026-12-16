@@ -12,11 +12,17 @@ export function chaveRecebimento(pagamento) {
   return `${pagamento.regra.id}:${chave(pagamento.original ?? pagamento.data)}`;
 }
 
-export function marcarPago({ config, estado, item, hoje }) {
+/**
+ * @param descontar  true  = "paguei agora": tira do saldo.
+ *                   false = "já estava descontado": o saldo que a pessoa digitou já é
+ *                   depois de pagar (ex.: configurou o app depois de pagar as contas).
+ *                   Aí só tira da lista, sem mexer no saldo.
+ */
+export function marcarPago({ config, estado, item, hoje, descontar = true }) {
   const cfg = structuredClone(config);
   const est = structuredClone(estado);
-  est.saldo = { valor: est.saldo.valor - item.valor, em: chave(hoje) };
-  est.pagos[item.id] = { valor: item.valor, em: chave(hoje) };
+  if (descontar) est.saldo = { valor: est.saldo.valor - item.valor, em: chave(hoje) };
+  est.pagos[item.id] = { valor: item.valor, em: chave(hoje), descontou: descontar };
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};
     est.faturas[item.cartaoId][item.venc] = 0; // fatura paga zera
@@ -32,7 +38,8 @@ export function desmarcarPago({ config, estado, item, hoje }) {
   if (!registro) return { config, estado };
   const cfg = structuredClone(config);
   const est = structuredClone(estado);
-  est.saldo = { valor: est.saldo.valor + registro.valor, em: chave(hoje) };
+  // Só devolve ao saldo se, na hora do "paguei", tinha tirado do saldo.
+  if (registro.descontou !== false) est.saldo = { valor: est.saldo.valor + registro.valor, em: chave(hoje) };
   delete est.pagos[item.id];
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};
