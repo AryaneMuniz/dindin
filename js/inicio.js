@@ -4,6 +4,8 @@
 import { carregar, salvarConfig, salvarEstado } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
 import { podeGastar, itensAPagar } from "./projecao.js";
+import { atalhos } from "./rapido.js";
+import { precisaBackup, baixarBackup } from "./armazenamento.js";
 import { entradasAReceber } from "./compromissos.js";
 import { receber, ajustarSaldo, chaveRecebimento } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
@@ -13,10 +15,12 @@ import { esc, $, novoId, diaExtenso, diaCurto } from "./ui.js";
 
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
 let aviso = "";             // mensagem rápida ("R$ 30 lançado ✓") para a próxima vez que a tela abrir
+let desfazerId = null;      // lançamento que o "desfazer" do aviso apaga (gasto rápido)
 let verConta = false;       // "ver a conta" aberto
 
-export function avisar(mensagem) {
+export function avisar(mensagem, idParaDesfazer = null) {
   aviso = mensagem;
+  desfazerId = idParaDesfazer;
 }
 
 export function mostrarInicio(raiz, irPara) {
@@ -69,7 +73,18 @@ export function mostrarInicio(raiz, irPara) {
   const deHoje = estado.lancamentos.filter((l) => l.data === chave(dataHoje)).reverse();
   const nomesCartoes = new Map((config.cartoes ?? []).map((c) => [c.id, c.nome]));
   const mensagem = aviso;
+  const podeDesfazer = desfazerId;
   aviso = "";
+  desfazerId = null;
+  const rapidos = atalhos({ estado, hoje: dataHoje })
+    .filter((a) => a.dados.forma !== "credito" || (config.cartoes ?? []).some((c) => c.id === a.dados.cartaoId));
+  // Lembrete: vence hoje ou amanhã (contas e faturas), e atrasadas.
+  const amanha = chave(new Date(dataHoje.getFullYear(), dataHoje.getMonth(), dataHoje.getDate() + 1));
+  const lembrar = aPagar.filter((c) => (c.tipo === "conta" || c.tipo === "fatura") &&
+    (c.atrasado || [chave(dataHoje), amanha].includes(chave(c.original ?? c.data))));
+  const quando = (c) => c.atrasado ? "Atrasada" : chave(c.original ?? c.data) === amanha ? "Amanhã" : "Hoje";
+  const lembrarBackup = precisaBackup(estado, dataHoje);
+  const oculto = document.body.hasAttribute("data-ocultar");
 
   /** A conta do número grande: tudo que entra e sai até o dia mais apertado. */
   const contaHtml = () => `
@@ -91,7 +106,10 @@ export function mostrarInicio(raiz, irPara) {
 
   raiz.innerHTML = `
     <header class="topo">
-      <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
+      <div class="linha-topo">
+        <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
+        <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${oculto ? "🙈" : "👁️"}</button>
+      </div>
     </header>
 
     ${confirmar.map((c) => `
@@ -117,6 +135,24 @@ export function mostrarInicio(raiz, irPara) {
       </div>
       ${verConta ? contaHtml() : ""}
     </section>
+
+    ${rapidos.length ? `
+    <div class="rapidos" aria-label="Gasto rápido">
+      ${rapidos.map((a, i) => `<button type="button" class="chip" data-rapido="${i}">${esc(a.nome)} <strong>${reais(a.dados.valor)}</strong></button>`).join("")}
+    </div>` : ""}
+
+    ${lembrar.length ? `
+    <button type="button" class="lembrete${lembrar.some((c) => c.atrasado) ? " urgente" : ""}" data-nav="contas">
+      ${lembrar.slice(0, 3).map((c) => `<span>${c.atrasado ? "⚠️" : "⏰"} <b>${quando(c)}:</b> ${esc(c.nome)} <strong>${reais(c.total ?? c.valor)}</strong></span>`).join("")}
+      ${lembrar.length > 3 ? `<span class="apagado">+ ${lembrar.length - 3}</span>` : ""}
+    </button>` : ""}
+
+    ${lembrarBackup ? `
+    <section class="lembrete backup">
+      <span>💾 Faz tempo sem backup.</span>
+      <span><button type="button" class="link pequeno" data-acao="backup">baixar</button>
+        <button type="button" class="link pequeno" data-acao="backup-depois">depois</button></span>
+    </section>` : ""}
 
     <section class="bloco">
       <div class="linha-bloco"><span>Saldo</span>
@@ -156,9 +192,9 @@ export function mostrarInicio(raiz, irPara) {
         </li>`).join("")}</ul>` : ""}
     </section>
 
-    ${mensagem ? `<p class="toast" role="status">${esc(mensagem)}</p>` : ""}`;
+    ${mensagem ? `<p class="toast" role="status">${esc(mensagem)}${podeDesfazer ? ` <button type="button" class="desfazer" data-desfazer="${esc(podeDesfazer)}">desfazer</button>` : ""}</p>` : ""}`;
 
-  if (mensagem) setTimeout(() => { const t = $(".toast", raiz); if (t) t.hidden = true; }, 2500);
+  if (mensagem) setTimeout(() => { const t = $(".toast", raiz); if (t) t.hidden = true; }, podeDesfazer ? 6000 : 2500);
 
   // ---------- interações ----------
   const salvarEAtualizar = (novo) => {
@@ -198,6 +234,28 @@ export function mostrarInicio(raiz, irPara) {
     const alvo = (sel) => e.target.closest(sel);
     let el;
     if ((el = alvo("[data-nav]"))) return irPara(el.dataset.nav);
+    if (alvo('[data-acao="ocultar"]')) {
+      // Esconder valores: fica lembrado no aparelho (vale para todas as abas).
+      const esconder = !document.body.hasAttribute("data-ocultar");
+      document.body.toggleAttribute("data-ocultar", esconder);
+      localStorage.setItem("dindin.ocultar", esconder ? "1" : "");
+      return mostrarInicio(raiz, irPara);
+    }
+    if ((el = alvo("[data-rapido]"))) {
+      // Um toque = lança igual ao de sempre, com a data de hoje. Dá para desfazer no aviso.
+      const a = rapidos[Number(el.dataset.rapido)];
+      const id = novoId();
+      const est = adicionarLancamento({ config, estado, dados: { ...a.dados, id, data: chave(dataHoje), criadoEm: new Date().toISOString() } });
+      avisar(`${a.nome} ${reais(a.dados.valor)} lançado ✓`, id);
+      return salvarEAtualizar({ estado: est });
+    }
+    if ((el = alvo("[data-desfazer]"))) {
+      return salvarEAtualizar({ estado: removerLancamento({ estado, id: el.dataset.desfazer }) });
+    }
+    if (alvo('[data-acao="backup"]')) { baixarBackup(); return mostrarInicio(raiz, irPara); }
+    if (alvo('[data-acao="backup-depois"]')) {
+      return salvarEAtualizar({ estado: { ...estado, backupAdiado: chave(dataHoje) } });
+    }
     if (alvo('[data-acao="conta"]')) { verConta = !verConta; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-apagar]"))) {
       return doisToques(el, () => salvarEAtualizar({ estado: removerLancamento({ estado, id: el.dataset.apagar }) }));

@@ -118,6 +118,28 @@ export function importar(pacote) {
   salvarEstado({ ...estadoVazio(), ...(pacote.estado ?? {}) });
 }
 
+/** Faz tempo sem backup? 30 dias desde o último; quem nunca baixou, 7 dias depois de
+ *  começar. "Depois" (backupAdiado) cala o aviso por 7 dias. */
+export function precisaBackup(estado, hojeData) {
+  const dias = (k) => Math.round((hojeData - new Date(`${k}T00:00:00`)) / 86400000);
+  if (estado.backupAdiado && dias(estado.backupAdiado) < 7) return false;
+  if (estado.ultimoBackup) return dias(estado.ultimoBackup) >= 30;
+  return Boolean(estado.usaDesde) && dias(estado.usaDesde) >= 7;
+}
+
+/** Baixa o backup (.json) e anota a data, para o lembrete saber. */
+export function baixarBackup() {
+  const pacote = exportar();
+  const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `dindin-backup-${chave(hoje())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const { estado } = carregar();
+  salvarEstado({ ...estado, ultimoBackup: chave(hoje()), backupAdiado: null });
+}
+
 export function apagarTudo() {
   localStorage.removeItem(CHAVE_CONFIG);
   localStorage.removeItem(CHAVE_ESTADO);

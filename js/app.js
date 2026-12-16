@@ -35,6 +35,7 @@ function desenhar() {
   window.scrollTo(0, 0);
   // Guarda qual tela e qual dia estão desenhados (ver o "visibilitychange" lá embaixo).
   document.body.dataset.dia = chave(hoje());
+  document.body.toggleAttribute("data-ocultar", localStorage.getItem("dindin.ocultar") === "1");
   const tela = !config ? "assistente" : location.hash.slice(1) || "inicio";
   document.body.dataset.tela = tela;
   // Abas: aparecem nas telas principais e marcam a aba aberta.

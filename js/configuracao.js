@@ -3,7 +3,7 @@
 //   mostrarConfiguracoes() → tudo junto, para mudar depois
 
 import { SECOES, ligarEventos } from "./secoes.js";
-import { carregar, salvarConfig, salvarEstado, exportar, importar, apagarTudo } from "./armazenamento.js";
+import { carregar, salvarConfig, salvarEstado, importar, apagarTudo, baixarBackup } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
 import { esc, $ } from "./ui.js";
@@ -153,14 +153,7 @@ export function mostrarConfiguracoes(raiz, aoSair) {
   raiz.onclick = (e) => {
     const nav = e.target.closest("[data-nav]")?.dataset.nav;
     if (nav === "sair") aoSair();
-    if (nav === "exportar") {
-      const blob = new Blob([JSON.stringify(exportar(), null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `dindin-backup-${chave(hoje())}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    }
+    if (nav === "exportar") baixarBackup();
     if (nav === "apagar" && confirm("Apagar TODOS os dados do dindin deste aparelho?")) {
       apagarTudo();
       location.reload();

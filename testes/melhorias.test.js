@@ -61,3 +61,27 @@ test("meta paga sai da conta do dia e aparece marcada na lista", () => {
   const itens = itensAPagar({ config, estado, hoje, ate: criarData(2027, 1, 30) });
   assert.equal(itens.find((i) => i.id === "meta:reserva:2026-12-31").pago, true);
 });
+
+test("gasto rápido: só o que repetiu 2+ vezes nos últimos 60 dias, mais usados primeiro", async () => {
+  const { atalhos } = await import("../js/rapido.js");
+  const g = (data, descricao, valor, extra = {}) => ({ tipo: "gasto", data, categoria: "Comida", descricao, valor, forma: "debito", ...extra });
+  const estado = { ...estadoVazio(), lancamentos: [
+    g("2026-12-01", "Café", 800), g("2026-12-05", "Café", 800), g("2026-12-10", "Café", 800),
+    g("2026-12-02", "Ônibus", 500), g("2026-12-12", "Ônibus", 500),
+    g("2026-12-03", "Café", 900),                                  // valor diferente: outro
+    g("2026-09-01", "Antigo", 100), g("2026-09-02", "Antigo", 100), // mais de 60 dias
+    g("2026-12-04", "Sofá", 90000, { parcelas: [{}, {}] }), g("2026-12-06", "Sofá", 90000, { parcelas: [{}, {}] }),
+  ] };
+  const a = atalhos({ estado, hoje });
+  assert.deepEqual(a.map((x) => `${x.nome} ${x.dados.valor} ${x.vezes}`), ["Café 800 3", "Ônibus 500 2"]);
+});
+
+test("lembrete de backup: 7 dias sem nunca baixar, 30 dias depois do último, 'depois' cala 7 dias", async () => {
+  const { precisaBackup } = await import("../js/armazenamento.js");
+  const d = (s) => new Date(`${s}T00:00:00`);
+  assert.equal(precisaBackup({ usaDesde: "2026-12-16" }, d("2026-12-20")), false);
+  assert.equal(precisaBackup({ usaDesde: "2026-12-16" }, d("2026-12-23")), true);
+  assert.equal(precisaBackup({ usaDesde: "2026-12-16", ultimoBackup: "2026-12-23" }, d("2027-01-21")), false);
+  assert.equal(precisaBackup({ usaDesde: "2026-12-16", ultimoBackup: "2026-12-23" }, d("2027-01-22")), true);
+  assert.equal(precisaBackup({ usaDesde: "2026-12-16", backupAdiado: "2026-12-23" }, d("2026-12-29")), false);
+});

@@ -421,3 +421,30 @@ main { padding-bottom: calc(var(--altura-abas) + 24px + env(safe-area-inset-bott
 .grupo-atrasado { border: 1px solid var(--perigo); }
 .grupo-atrasado h2, .grupo-atrasado .linha-topo > strong { color: var(--perigo); }
 li.atrasado .nome, li.atrasado strong, li.atrasado small { color: var(--perigo) !important; }
+
+/* ---------- Leva 2 (17/12) ---------- */
+/* Gasto rápido: botões de um toque */
+.rapidos { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.rapidos::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; background: var(--superficie); color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 99px; padding: 9px 14px; font-size: 0.9rem;
+}
+.chip strong { color: var(--ok); margin-left: 4px; }
+.desfazer { background: #10241a; color: var(--ok); padding: 2px 10px; margin-left: 8px; font-size: 0.85rem; border-radius: 99px; }
+
+/* Lembrete de vencimento / backup */
+.lembrete {
+  display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left;
+  background: #f2b86b14; border: 1px solid var(--alerta); color: var(--texto);
+  border-radius: var(--raio); padding: 12px 16px; font-size: 0.92rem;
+}
+.lembrete strong { float: right; }
+.lembrete.urgente { background: #ff7a7a14; border-color: var(--perigo); }
+.lembrete.backup { flex-direction: row; justify-content: space-between; align-items: center; background: var(--superficie); border-color: var(--borda); }
+
+/* 👁️ esconder valores: borra o dinheiro em todas as telas */
+.olho { background: none; font-size: 1.2rem; padding: 4px 6px; }
+body[data-ocultar] :is(.valor, strong, .extrato td:nth-child(n+3), .proximo, .linha-bloco strong, .chip strong, .compromissos strong, .lancamentos strong) {
+  filter: blur(9px);
+}
