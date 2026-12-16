@@ -85,3 +85,24 @@ test("lembrete de backup: 7 dias sem nunca baixar, 30 dias depois do último, 'd
   assert.equal(precisaBackup({ usaDesde: "2026-12-16", ultimoBackup: "2026-12-23" }, d("2027-01-22")), true);
   assert.equal(precisaBackup({ usaDesde: "2026-12-16", backupAdiado: "2026-12-23" }, d("2026-12-29")), false);
 });
+
+test("resumo do mês: entradas, dia a dia, contas, guardado e % de economia", async () => {
+  const { resumoDoMes, resumoDoAno } = await import("../js/resumo.js");
+  const estado = { ...estadoVazio(),
+    lancamentos: [
+      { tipo: "entrada", data: "2026-12-18", valor: 50000 },
+      { tipo: "gasto", data: "2026-12-10", valor: 3000 },
+      { tipo: "gasto", data: "2026-11-30", valor: 9999 },
+    ],
+    recebidos: { "sal:2026-12-31": { valor: 150000, em: "2026-12-31" }, "prog:x": { valor: 50000, em: "2026-12-18" },
+                 "adi:2026-12-15": { valor: 0, em: "2026-12-16", naConfiguracao: true } },
+    pagos: { "conta:a:2026-12-15": { valor: 40000, em: "2026-12-16" }, "meta:reserva:2026-12-31": { valor: 20000, em: "2026-12-31" },
+             "fatura:c1:2027-01-05": { valor: 10000, em: "2027-01-04" } },
+  };
+  const r = resumoDoMes({ estado, anoMes: "2026-12" });
+  assert.deepEqual([r.entradas, r.diaADia, r.contas, r.guardado], [200000, 3000, 40000, 20000]);
+  assert.equal(r.economia, 0.1);
+  const ano = resumoDoAno({ estado, ano: 2026 });
+  assert.equal(ano.meses.length, 12);
+  assert.equal(ano.total.diaADia, 12999);
+});

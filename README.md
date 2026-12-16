@@ -35,10 +35,13 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/compromissos.js` | o que ainda sai antes do próximo pagamento (contas, faturas, metas) |
 | `js/acoes.js` | marcar como pago, receber pagamento, ajustar saldo |
 | `js/lancar.js` | tela "Gastei / Entrou" (valor, categoria, débito ou crédito, parcelas) |
-| `js/gastos.js` | gastos do mês: por categoria, crédito × débito, lista com apagar |
+| `js/gastos.js` | gastos do mês: resumo do mês/ano, por categoria com limite, crédito × débito, lista com apagar |
 | `js/contas.js` | aba Contas: contas e faturas separadas pelo pagamento que paga cada uma, marcar como pago |
 | `js/faturas.js` | aba Faturas: faturas mês a mês pelo vencimento, compras e parcelas, "paguei", parcela de antes do app |
 | `js/futuro.js` | aba Futuro: o extrato do futuro mês a mês até dezembro do ano que vem (como a planilha) |
+| `js/grafico.js` | o gráfico do saldo mês a mês (SVG) da aba Futuro |
+| `js/resumo.js` | resumo do mês e do ano: entrou, gastou, guardou, economia % |
+| `js/rapido.js` | atalhos de gasto rápido (os gastos que mais se repetem) |
 | `js/projecao.js` | a conta da projeção dia a dia e a lista de faturas (funções puras, com testes) |
 | `js/lancamentos.js` | o que cada lançamento faz no saldo e nas faturas (e como desfazer) |
 | `js/cartoes.js` | em qual fatura cai a compra (fechamento/vencimento) e as parcelas |

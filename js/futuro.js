@@ -7,10 +7,12 @@ import { projetar, mediaDiaria, fimDoAnoQueVem } from "./projecao.js";
 import { hoje } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
+import { graficoSaldo } from "./grafico.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const dataLonga = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 let mesAberto = null; // "2027-3"
+let pontoVisto = null; // mês tocado no gráfico
 
 export function mostrarFuturo(raiz) {
   const { config, estado } = carregar();
@@ -28,6 +30,11 @@ export function mostrarFuturo(raiz) {
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
       <p class="valor">${reais(r.saldoFinal)}</p>
       <p class="proximo">${r.menor < 0 ? "⚠️ " : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
+    </section>
+
+    <section class="bloco">
+      ${graficoSaldo(r.meses.map((m) => ({ rotulo: new Date(m.ano, m.mes - 1, 1), valor: m.saldoFim })),
+        Math.min(pontoVisto ?? r.meses.length - 1, r.meses.length - 1))}
     </section>
 
     <section class="bloco">
@@ -92,6 +99,8 @@ export function mostrarFuturo(raiz) {
   };
 
   raiz.onclick = (e) => {
+    const ponto = e.target.closest("[data-ponto]")?.dataset.ponto;
+    if (ponto !== undefined) { pontoVisto = Number(ponto); return mostrarFuturo(raiz); }
     const mes = e.target.closest("[data-mes]")?.dataset.mes;
     if (mes) { mesAberto = mesAberto === mes ? null : mes; return mostrarFuturo(raiz); }
     const m = e.target.closest("[data-media]")?.dataset.media;

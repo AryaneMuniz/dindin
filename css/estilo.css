@@ -448,3 +448,25 @@ li.atrasado .nome, li.atrasado strong, li.atrasado small { color: var(--perigo) 
 body[data-ocultar] :is(.valor, strong, .extrato td:nth-child(n+3), .proximo, .linha-bloco strong, .chip strong, .compromissos strong, .lancamentos strong) {
   filter: blur(9px);
 }
+
+/* ---------- Leva 3 (17/12) ---------- */
+/* Gráfico do saldo (aba Futuro) */
+.grafico { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.grafico svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grafico .base { stroke: var(--borda); stroke-width: 1; }
+.grafico .zero { stroke: var(--apagado); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.grafico .zero-txt, .grafico text { fill: var(--apagado); font-size: 10px; }
+.grafico .area { fill: var(--ok); opacity: 0.1; }
+.grafico .linha { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .ponto { fill: var(--ok); stroke: var(--superficie); stroke-width: 2; }
+.grafico .ponto.neg { fill: var(--perigo); r: 4; }
+.grafico .alvo { fill: transparent; cursor: pointer; }
+.grafico figcaption { display: flex; justify-content: space-between; color: var(--apagado); font-size: 0.9rem; }
+.grafico figcaption strong { color: var(--texto); }
+/* Limite por categoria */
+.link-cat { background: none; color: var(--apagado); padding: 0; text-align: left; font: inherit; }
+.progresso.perto span { background: var(--alerta); }
+.progresso.passou span { background: var(--perigo); }
+/* Tabela do ano */
+.extrato.ano tr.atual td { color: var(--ok); }
+.extrato.ano tr.total td { font-weight: 700; border-top: 1px solid var(--borda); }

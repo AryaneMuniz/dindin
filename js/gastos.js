@@ -1,16 +1,20 @@
 // gastos.js — tela "Gastos do mês": total por categoria, crédito × débito e a lista,
 // com a opção de apagar um lançamento (que desfaz o efeito no saldo / na fatura).
 
-import { carregar, salvarEstado } from "./armazenamento.js";
+import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
+import { resumoDoMes, resumoDoAno } from "./resumo.js";
 import { removerLancamento } from "./lancamentos.js";
 import { hoje, lerChave } from "./datas.js";
-import { reais } from "./dinheiro.js";
+import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, diaCurto } from "./ui.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
 
 let mesVisto = null; // "2026-12" — lembra o mês aberto enquanto o app está aberto
+let verAno = false;    // tabela do ano (como o "Resumo Economia" da planilha)
+let editandoLimite = null; // categoria com o campo de limite aberto
+const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
 export function mostrarGastos(raiz, irPara) {
   const { config, estado } = carregar();
@@ -28,7 +32,14 @@ export function mostrarGastos(raiz, irPara) {
 
   const porCategoria = new Map();
   for (const l of gastos) porCategoria.set(l.categoria, (porCategoria.get(l.categoria) ?? 0) + l.valor);
+  // Categorias com limite aparecem mesmo sem gasto no mês (barra vazia).
+  const limites = config.limites ?? {};
+  for (const cat of Object.keys(limites)) if (!porCategoria.has(cat)) porCategoria.set(cat, 0);
   const categorias = [...porCategoria].sort((a, b) => b[1] - a[1]);
+  const maior = Math.max(1, ...categorias.map(([, v]) => v));
+  const res = resumoDoMes({ estado, anoMes: mesVisto });
+  const doAno = verAno ? resumoDoAno({ estado, ano }) : null;
+  const nomeMesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
   // Agrupa a lista por dia
   const porDia = new Map();
@@ -44,13 +55,45 @@ export function mostrarGastos(raiz, irPara) {
     </div>
 
     <section class="bloco">
+      <div class="linha-topo"><h2>Resumo do mês</h2>
+        <button type="button" class="link pequeno" data-acao="ano">${verAno ? "fechar o ano" : `ver ${ano}`}</button></div>
+      <div class="linha-bloco"><span>Entrou</span><strong class="positivo">${reais(res.entradas)}</strong></div>
+      <div class="linha-bloco"><span>Dia a dia</span><strong>${reais(res.diaADia)}</strong></div>
+      <div class="linha-bloco"><span>Contas e faturas pagas</span><strong>${reais(res.contas)}</strong></div>
+      <div class="linha-bloco"><span>Guardei / investi</span><strong>${reais(res.guardado)}</strong></div>
+      <div class="linha-bloco total"><span>Economia</span><strong>${pct(res.economia)}</strong></div>
+      ${doAno ? `
+      <table class="extrato ano">
+        <thead><tr><th>Mês</th><th>Entrou</th><th>Guardei</th><th>%</th></tr></thead>
+        <tbody>${doAno.meses.map((m, i) => `
+          <tr class="${m.anoMes === mesVisto ? "atual" : ""}"><td>${nomeMesCurto.format(new Date(ano, i, 1)).replace(".", "")}</td>
+            <td>${m.entradas ? reais(m.entradas) : "—"}</td><td>${m.guardado ? reais(m.guardado) : "—"}</td><td>${pct(m.economia)}</td></tr>`).join("")}
+          <tr class="total"><td>Total</td><td>${reais(doAno.total.entradas)}</td><td>${reais(doAno.total.guardado)}</td><td>${pct(doAno.total.economia)}</td></tr>
+        </tbody>
+      </table>` : ""}
+    </section>
+
+    <section class="bloco">
       <div class="linha-bloco"><span>Total gasto</span><strong>${reais(total)}</strong></div>
       ${gastos.length ? `<div class="linha-bloco"><span>No crédito</span><strong>${noCredito.length} de ${gastos.length} compras · ${reais(noCredito.reduce((s, l) => s + l.valor, 0))}</strong></div>` : ""}
-      ${categorias.map(([cat, v]) => `
+      ${categorias.map(([cat, v]) => {
+        const lim = limites[cat];
+        const uso = lim ? v / lim : null;
+        const estadoBarra = uso == null ? "" : uso > 1 ? "passou" : uso >= 0.8 ? "perto" : "";
+        return `
         <div class="categoria">
-          <div class="linha-bloco"><span>${esc(cat)}</span><strong>${reais(v)}</strong></div>
-          <div class="progresso"><span style="width:${(v / categorias[0][1]) * 100}%"></span></div>
-        </div>`).join("")}
+          <div class="linha-bloco"><button type="button" class="link-cat" data-limite="${esc(cat)}">${esc(cat)}</button>
+            <strong>${reais(v)}${lim ? ` <small>de ${reais(lim)}</small>` : ""}</strong></div>
+          <div class="progresso ${estadoBarra}"><span style="width:${Math.min(100, (lim ? uso : v / maior) * 100)}%"></span></div>
+          ${uso > 1 ? `<p class="pequeno negativo">Passou ${reais(v - lim)} do limite</p>` : ""}
+          ${editandoLimite === cat ? `
+          <form class="inline" data-form="limite" data-cat="${esc(cat)}">
+            <input name="valor" inputmode="decimal" placeholder="Limite no mês (0 = sem)" value="${lim ? paraCampo(lim) : ""}" aria-label="Limite de ${esc(cat)}">
+            <button class="secundario">Salvar</button>
+          </form>` : ""}
+        </div>`;
+      }).join("")}
+      ${categorias.length ? '<p class="pequeno apagado">Toque numa categoria para pôr um limite no mês.</p>' : ""}
       ${gastos.length ? "" : '<p class="apagado pequeno">Nenhum gasto lançado neste mês.</p>'}
     </section>
 
@@ -60,8 +103,24 @@ export function mostrarGastos(raiz, irPara) {
       <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>
     </section>`).join("")}`;
 
+  raiz.onsubmit = (e) => {
+    e.preventDefault();
+    if (e.target.dataset.form !== "limite") return;
+    const v = paraCentavos(e.target.valor.value) ?? 0;
+    const novo = structuredClone(config);
+    novo.limites = { ...(novo.limites ?? {}) };
+    if (v > 0) novo.limites[e.target.dataset.cat] = v;
+    else delete novo.limites[e.target.dataset.cat];
+    salvarConfig(novo);
+    editandoLimite = null;
+    mostrarGastos(raiz, irPara);
+  };
+
   raiz.onclick = (e) => {
     if (e.target.closest('[data-nav="voltar"]')) return irPara("inicio");
+    if (e.target.closest('[data-acao="ano"]')) { verAno = !verAno; return mostrarGastos(raiz, irPara); }
+    const cat = e.target.closest("[data-limite]")?.dataset.limite;
+    if (cat !== undefined) { editandoLimite = editandoLimite === cat ? null : cat; return mostrarGastos(raiz, irPara); }
     const passo = e.target.closest("[data-mes]")?.dataset.mes;
     if (passo) {
       const d = new Date(ano, mes - 1 + Number(passo), 1);
