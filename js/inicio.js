@@ -76,7 +76,8 @@ export function mostrarInicio(raiz, irPara) {
   let rotulo, valor, situacao, linha;
   if (r.noVermelho) {
     [rotulo, valor, situacao] = ["Pode gastar hoje", reais(0), "vermelho"];
-    linha = `Faltam ${reais(-r.sobra)} até ${ate}`;
+    // O dia mais apertado é hoje (contas atrasadas/de hoje): "até hoje" soa estranho.
+    linha = r.dias === 1 ? `Faltam ${reais(-r.sobra)} para as contas de hoje` : `Faltam ${reais(-r.sobra)} até ${ate}`;
   } else if (r.estourou) {
     [rotulo, valor, situacao] = ["Passou do combinado em", reais(-r.restaHoje), "estourou"];
     linha = `Combinado: ${reais(r.porDia)}/dia até ${ate}`;

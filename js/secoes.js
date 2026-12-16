@@ -9,7 +9,7 @@ import { esc, opcoes, novoId, $, $$ } from "./ui.js";
 import { paraCentavos, paraCampo, reais } from "./dinheiro.js";
 import { faturaAtual } from "./cartoes.js";
 import { moverVencimento } from "./acoes.js";
-import { hoje, chave } from "./datas.js";
+import { hoje, chave, pagamentoAtual } from "./datas.js";
 
 export const CATEGORIAS_PADRAO = [
   "Mercado", "Comida fora", "Transporte", "Casa", "Saúde", "Pet", "Lazer", "Compras", "Beleza", "Outros",
@@ -226,7 +226,9 @@ export const SECOES = [
         // Na configuração inicial fica sem data: o app pergunta "já pagou?" no fim.
         const antiga = (r.config.contasFixas ?? []).find((x) => x.id === id);
         if (antiga?.desde) c.desde = antiga.desde;
-        else if (!antiga && !r.primeiraVez) c.desde = chave(hoje());
+        // Configuração inicial: vale desde o começo do período (o app pergunta "já pagou?"
+        // no fim). Cadastrada depois, em Ajustes: vale a partir de hoje.
+        else if (!antiga) c.desde = chave(r.primeiraVez ? pagamentoAtual(r.config.pagamentos ?? [], hoje())?.data ?? hoje() : hoje());
         novos.push(c);
       }
       r.config.contasFixas = novos;

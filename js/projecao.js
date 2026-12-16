@@ -68,8 +68,12 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
     const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), venc)[0];
     return seguinte ? p.data : venc;
   };
-  // Conta cadastrada depois: os vencimentos de antes do cadastro não contam.
-  const valeDesde = (conta) => (conta.desde ? lerChave(conta.desde) : null);
+  // Vencimentos de antes de a conta valer não contam: a data do cadastro (conta.desde)
+  // ou, nas contas antigas sem essa data, o dia em que a pessoa começou a usar o app.
+  const valeDesde = (conta) => {
+    const k = conta.desde ?? estado.usaDesde;
+    return k ? lerChave(k) : null;
+  };
 
   // ---- pagamentos ----
   if (atual && !estado.recebidos?.[chaveRecebimento(atual)]) {

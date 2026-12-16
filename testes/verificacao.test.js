@@ -147,3 +147,23 @@ test("ajustar com entrada programada dentro: vira lançamento e o saldo fica o d
   assert.equal(a.recebidos["prog:p13"].valor, 60000);
   assert.equal(a.lancamentos[0].origem, "prog:p13");
 });
+
+test("conta antiga (sem data de cadastro): vencimentos de antes de usar o app não ficam atrasados", () => {
+  const config = { pagamentos: [sal, adi], cartoes: [], metas: {}, contasFixas: [{ id: "a", nome: "Aluguel", valor: 100000, dia: 10 }] };
+  // começou a usar no dia 12 (depois do vencimento do dia 10, no mesmo período do Salário de 05/12)
+  const ev = eventosFuturos({ config, estado: vazio({ usaDesde: "2026-12-12" }), hoje: criarData(2026, 12, 16), ate: criarData(2027, 1, 31) })
+    .filter((e) => e.tipo === "conta");
+  assert.deepEqual(ev.map((e) => chave(e.original)), ["2027-01-10"]);
+});
+
+test("configuração inicial: conta vale desde o começo do período (para o 'já pagou estas?')", async () => {
+  const { SECOES } = await import("../js/secoes.js");
+  const { pagamentoAtual: atual, hoje: h, chave: k } = await import("../js/datas.js");
+  const secao = SECOES.find((s) => s.id === "contasFixas");
+  const linha = { querySelector: (sel) => ({ nome: { value: "Luz" }, valor: { value: "150" }, dia: { value: "14" }, pagamentoId: { value: "" } })[sel.match(/name="(\w+)"/)[1]] };
+  const raiz = { querySelectorAll: () => [Object.assign(linha, { dataset: { id: "x" } })] };
+  const r = { config: { pagamentos: [sal, adi] }, estado: vazio(), primeiraVez: true };
+  assert.equal(secao.ler(raiz, r), null);
+  const esperado = k(atual([sal, adi], h())?.data ?? h());
+  assert.equal(r.config.contasFixas[0].desde, esperado);
+});
