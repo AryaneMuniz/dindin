@@ -25,6 +25,14 @@
 <body>
   <!-- As telas são desenhadas aqui dentro pelo app.js -->
   <main id="app"><p class="apagado">Carregando…</p></main>
+  <!-- Barra de abas embaixo (some na configuração inicial e na tela de lançar) -->
+  <nav id="abas" class="abas" hidden>
+    <button type="button" data-aba="inicio"><span aria-hidden="true">🏠</span>Hoje</button>
+    <button type="button" data-aba="faturas"><span aria-hidden="true">💳</span>Faturas</button>
+    <button type="button" data-aba="futuro"><span aria-hidden="true">📈</span>Futuro</button>
+    <button type="button" data-aba="gastos"><span aria-hidden="true">🧾</span>Gastos</button>
+    <button type="button" data-aba="config"><span aria-hidden="true">⚙️</span>Ajustes</button>
+  </nav>
   <noscript>O dindin precisa de JavaScript ligado.</noscript>
 </body>
 </html>

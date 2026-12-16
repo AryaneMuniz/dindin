@@ -59,15 +59,22 @@ export function mostrarInicio(raiz, irPara) {
   }
   const futuras = aReceber.filter((e) => !e.vencida);
 
-  let rotulo, valor, situacao;
+  // O número grande é SEMPRE "quanto posso gastar hoje" (nunca negativo).
+  // Quando as contas passam do saldo, ele fica R$ 0 e a frase de baixo explica quanto falta.
+  const plural = r.dias === 1 ? "dia" : "dias";
+  const ateQuando = `${diaCurto.format(proximo.data)} (${proximo.regra.nome})`;
+  const pendente = totalPendente(compromissos);
+  let rotulo, valor, situacao, explicacao;
   if (r.noVermelho) {
-    [rotulo, valor, situacao] = ["Para fechar até o próximo pagamento, falta", reais(-r.livre), "vermelho"];
+    [rotulo, valor, situacao] = ["Você pode gastar hoje", reais(0), "vermelho"];
+    explicacao = `As contas até ${ateQuando} passam do que tem na conta em <strong>${reais(-r.livre)}</strong>. Veja a conta abaixo.`;
   } else if (r.estourou) {
     [rotulo, valor, situacao] = ["Hoje você passou do combinado em", reais(-r.restaHoje), "estourou"];
+    explicacao = `O combinado era ${reais(r.porDia)} por dia. Amanhã o valor por dia se ajusta sozinho.`;
   } else {
     [rotulo, valor, situacao] = ["Você pode gastar hoje", reais(r.restaHoje), "ok"];
+    explicacao = `São ${reais(r.porDia)} por dia por ${r.dias} ${plural}, até ${ateQuando}.`;
   }
-  const plural = r.dias === 1 ? "dia" : "dias";
   const reservaAlvo = config.metas?.reservaAlvo ?? 0;
   const deHoje = estado.lancamentos.filter((l) => l.data === chave(dataHoje)).reverse();
   const parcelas = parcelasFuturas({ config, estado, hoje: dataHoje });
@@ -79,7 +86,6 @@ export function mostrarInicio(raiz, irPara) {
     <header class="topo linha-topo">
       <div><p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}!</p>
         <h1 class="hoje">${diaExtenso.format(dataHoje)}</h1></div>
-      <button type="button" class="icone" data-nav="config" aria-label="Configurações">⚙️</button>
     </header>
 
     ${confirmar.map((c) => `
@@ -99,7 +105,8 @@ export function mostrarInicio(raiz, irPara) {
     <section class="cartao" data-estado="${situacao}" aria-live="polite">
       <p class="rotulo">${rotulo}</p>
       <p class="valor">${valor}</p>
-      <p class="proximo">${esc(proximo.regra.nome)} cai em ${diaCurto.format(proximo.data)} · faltam ${r.dias} ${plural}
+      <p class="proximo">${explicacao}</p>
+      <p class="proximo pequeno">${esc(proximo.regra.nome)} cai em ${diaCurto.format(proximo.data)} ·
         <button type="button" class="link pequeno" data-abrir="outro-dia">caiu em outro dia?</button></p>
       <form class="inline" data-form="outro-dia" hidden>
         <input name="data" type="date" value="${chave(proximo.data)}">
@@ -107,19 +114,25 @@ export function mostrarInicio(raiz, irPara) {
       </form>
     </section>
 
-    <section class="bloco">
-      <div class="linha-bloco"><span>Saldo na conta</span><strong>${reais(estado.saldo.valor)}</strong></div>
-      <p class="pequeno apagado">Atualizado em ${estado.saldo.em ? diaCurto.format(lerChave(estado.saldo.em)) : "—"}
-        · <button type="button" class="link pequeno" data-abrir="ajustar">ajustar saldo</button></p>
+    <section class="bloco conta">
+      <h2>De onde vem esse número</h2>
+      <div class="linha-bloco"><span>Na conta agora</span><strong>${reais(estado.saldo.valor)}</strong></div>
+      <div class="linha-bloco"><span>− Contas e faturas até ${diaCurto.format(proximo.data)}</span><strong>− ${reais(pendente)}</strong></div>
+      ${contando ? `<div class="linha-bloco"><span>+ Vai entrar até lá</span><strong>+ ${reais(contando)}</strong></div>` : ""}
+      <div class="linha-bloco total"><span>= Sobra até ${diaCurto.format(proximo.data)}</span><strong class="${r.livre - gastoHoje < 0 ? "negativo" : ""}">${reais(r.livre - gastoHoje)}</strong></div>
+      ${r.livre > 0 ? `
+      <p class="pequeno apagado">Como o dia é dividido:</p>
+      ${gastoHoje ? `<div class="linha-bloco"><span>Sobra no começo de hoje (com os ${reais(gastoHoje)} de hoje)</span><strong>${reais(r.livre)}</strong></div>` : ""}
+      <div class="linha-bloco"><span>÷ ${r.dias} ${plural} até ${diaCurto.format(proximo.data)}</span><strong>${reais(r.porDia)} por dia</strong></div>
+      <div class="linha-bloco"><span>− Já gastou hoje <small>(débito + crédito)</small></span><strong>− ${reais(gastoHoje)}</strong></div>
+      <div class="linha-bloco total"><span>= Pode gastar hoje</span><strong>${reais(Math.max(0, r.restaHoje))}</strong></div>` : ""}
+      <p class="pequeno apagado">Saldo atualizado em ${estado.saldo.em ? diaCurto.format(lerChave(estado.saldo.em)) : "—"}
+        · <button type="button" class="link pequeno" data-abrir="ajustar">ajustar saldo</button>
+        · <button type="button" class="link pequeno" data-nav="futuro">ver o futuro →</button></p>
       <form class="inline" data-form="ajustar" hidden>
         <input name="valor" inputmode="decimal" value="${paraCampo(estado.saldo.valor)}">
         <button class="primario">Salvar</button>
       </form>
-      <div class="linha-bloco"><span>Reservado (abaixo)</span><strong>− ${reais(totalPendente(compromissos))}</strong></div>
-      ${contando ? `<div class="linha-bloco"><span>Vai entrar (contando)</span><strong>+ ${reais(contando)}</strong></div>` : ""}
-      <div class="linha-bloco"><span>Livre até o pagamento</span><strong>${reais(r.livre)}</strong></div>
-      <div class="linha-bloco"><span>Valor por dia</span><strong>${reais(Math.max(0, r.porDia))}</strong></div>
-      <div class="linha-bloco"><span>Já gastei hoje</span><strong>${reais(gastoHoje)}</strong></div>
     </section>
 
     <section class="bloco">
@@ -129,7 +142,7 @@ export function mostrarInicio(raiz, irPara) {
     </section>
 
     <section class="bloco">
-      <h2>Até o próximo pagamento</h2>
+      <div class="linha-topo"><h2>Contas até ${diaCurto.format(proximo.data)}</h2><button type="button" class="link pequeno" data-nav="faturas">ver faturas →</button></div>
       ${compromissos.length === 0 ? '<p class="apagado pequeno">Nada reservado. Cadastre contas, cartões e metas nas configurações.</p>' : ""}
       <ul class="compromissos">
         ${compromissos.map((c, i) => `
@@ -151,7 +164,7 @@ export function mostrarInicio(raiz, irPara) {
         </li>`).join("")}
       </ul>
       ${compromissos.length ? '<p class="pequeno apagado">Marque quando pagar ou separar. Se você pagou antes de atualizar o saldo no app, escolha "o saldo já está certo".</p>' : ""}
-      ${parcelas > 0 ? `<div class="linha-bloco pequeno"><span>Parcelas em faturas futuras</span><strong>${reais(parcelas)}</strong></div>` : ""}
+      ${parcelas > 0 ? `<div class="linha-bloco pequeno"><span>Parcelas em faturas dos próximos meses (aba Faturas)</span><strong>${reais(parcelas)}</strong></div>` : ""}
     </section>
 
     <section class="bloco">

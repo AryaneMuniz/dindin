@@ -1,0 +1,131 @@
+// Projeção ("extrato do futuro") e lista de faturas por mês. Valores inventados.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { criarData } from "../js/datas.js";
+import { projetar, eventosFuturos, listarFaturas, fechamentoDaFatura, vencimentoNoMes, mediaDiaria } from "../js/projecao.js";
+import { definirAnterior, marcarPago } from "../js/acoes.js";
+import { adicionarLancamento } from "../js/lancamentos.js";
+import { estadoVazio } from "../js/armazenamento.js";
+
+const base = { seNaoForDiaUtil: "antecipa", inicio: null, fim: null, ajustes: {} };
+const cartao = { id: "c1", nome: "Cartão A", fechamento: 28, vencimento: 5, pagamentoId: null };
+const config = {
+  pagamentos: [
+    { ...base, id: "adi", nome: "Adiantamento", tipo: "dia_fixo", dia: 15, valor: 100000 },
+    { ...base, id: "sal", nome: "Salário", tipo: "ultimo_dia", valor: 150000 },
+  ],
+  contasFixas: [
+    { id: "alu", nome: "Aluguel", valor: 50000, dia: 21, pagamentoId: "adi" },
+    { id: "luz", nome: "Luz", valor: 10000, dia: 5, pagamentoId: null },
+  ],
+  metas: { guardar: 20000, investir: 0, pagamentoId: "sal" },
+  cartoes: [cartao],
+  entradasProgramadas: [{ id: "p1", nome: "Extra", valor: 30000, data: "2026-12-18", contarAntes: false }],
+};
+const hoje = criarData(2026, 12, 16); // período do adiantamento (15/12)
+const estadoBase = () => ({
+  ...estadoVazio(),
+  saldo: { valor: 5000, em: "2026-12-16" },
+  recebidos: { "adi:2026-12-15": { valor: 100000, em: "2026-12-15" } },
+  pagos: { "conta:alu:2026-12-15": { valor: 50000, em: "2026-12-15", descontou: false } },
+  faturas: { c1: { "2027-01-05": 40000, "2027-02-05": 3000 } },
+  faturasAnteriores: { c1: { "2027-01-05": 40000, "2027-02-05": 3000 } },
+});
+
+test("eventos: aluguel já pago não entra; luz 05/01; salário 31/12; fatura 05/01", () => {
+  const ev = eventosFuturos({ config, estado: estadoBase(), hoje, ate: criarData(2027, 1, 31) });
+  const nomes = ev.map((e) => `${e.data.getDate()}/${e.data.getMonth() + 1} ${e.nome} ${e.valor}`);
+  assert.deepEqual(nomes, [
+    "18/12 Extra 30000",
+    "31/12 Salário 150000",
+    "31/12 Guardar / investir -20000",
+    "5/1 Luz -10000",
+    "5/1 Fatura Cartão A -40000",
+    "15/1 Adiantamento 100000",
+    "15/1 Aluguel -50000",
+    "29/1 Salário 150000", // 31/01/2027 é domingo → antecipa para sexta 29
+    "29/1 Guardar / investir -20000",
+  ]);
+});
+
+test("projeção: saldo passa de um mês para o outro, como na planilha", () => {
+  const r = projetar({ config, estado: estadoBase(), hoje, ate: criarData(2027, 1, 31) });
+  const [dez, jan] = r.meses;
+  assert.equal(dez.saldoInicio, 5000);
+  assert.equal(dez.entradas, 180000);
+  assert.equal(dez.saidas, 20000);
+  assert.equal(dez.saldoFim, 165000);
+  assert.equal(jan.saldoInicio, 165000);
+  assert.equal(jan.saldoFim, 165000 + 250000 - 120000);
+  assert.equal(r.saldoFinal, jan.saldoFim);
+  assert.equal(r.menor, 5000);
+});
+
+test("gasto do dia a dia sai a partir de amanhã", () => {
+  const r = projetar({ config, estado: estadoBase(), hoje, ate: criarData(2026, 12, 20), gastoDiario: 1000 });
+  assert.equal(r.meses[0].diaADia, 4000); // 17, 18, 19, 20
+  assert.equal(r.saldoFinal, 5000 + 30000 - 4000);
+  assert.equal(r.menor, 4000); // dia 17 (no dia 18 o Extra entra)
+});
+
+test("pagamento do período ainda não confirmado entra hoje, marcado", () => {
+  const est = estadoBase();
+  est.recebidos = {};
+  const ev = eventosFuturos({ config, estado: est, hoje, ate: criarData(2026, 12, 17) });
+  assert.equal(ev[0].nome, "Adiantamento");
+  assert.equal(ev[0].aConfirmar, true);
+  assert.equal(ev[0].data.getDate(), 16);
+});
+
+test("fatura paga sai da projeção", () => {
+  const est = estadoBase();
+  const item = { id: "fatura:c1:2027-01-05", tipo: "fatura", cartaoId: "c1", venc: "2027-01-05", valor: 40000, total: 40000 };
+  const { estado } = marcarPago({ config, estado: est, item, hoje, descontar: false });
+  const ev = eventosFuturos({ config, estado, hoje, ate: criarData(2027, 1, 31) });
+  assert.ok(!ev.some((e) => e.tipo === "fatura"));
+});
+
+test("faturas por mês: compras do app + de antes do app, situação", () => {
+  let est = estadoBase();
+  est = adicionarLancamento({ config, estado: est, dados: {
+    id: "l1", tipo: "gasto", data: "2026-12-16", valor: 9000, categoria: "Mercado", descricao: "feira",
+    forma: "credito", cartaoId: "c1", nParcelas: 3 } });
+  const f = listarFaturas({ config, estado: est, hoje });
+  assert.deepEqual(f.map((x) => [x.venc, x.total, x.doApp, x.anterior, x.situacao]), [
+    ["2027-01-05", 43000, 3000, 40000, "aberta"],
+    ["2027-02-05", 6000, 3000, 3000, "aberta"],
+    ["2027-03-05", 3000, 3000, 0, "aberta"],
+  ]);
+  assert.equal(f[1].compras[0].parcela, 2);
+  assert.equal(f[1].compras[0].de, 3);
+});
+
+test("fechamento da fatura e vencimento num mês", () => {
+  const fecha = fechamentoDaFatura(cartao, criarData(2027, 1, 5));
+  assert.equal(fecha.getDate(), 28);
+  assert.equal(fecha.getMonth() + 1, 12);
+  assert.equal(vencimentoNoMes(cartao, "2027-04"), "2027-04-05");
+  assert.equal(vencimentoNoMes({ ...cartao, vencimento: 31 }, "2027-02"), "2027-02-28");
+  const f = listarFaturas({ config, estado: estadoBase(), hoje: criarData(2026, 12, 29) });
+  assert.equal(f[0].situacao, "fechada");
+});
+
+test("definirAnterior troca só a parte de antes do app", () => {
+  let est = adicionarLancamento({ config, estado: estadoBase(), dados: {
+    id: "l1", tipo: "gasto", data: "2026-12-16", valor: 2000, categoria: "X", forma: "credito", cartaoId: "c1" } });
+  est = definirAnterior({ estado: est, cartaoId: "c1", venc: "2027-01-05", valor: 10000 });
+  assert.equal(est.faturas.c1["2027-01-05"], 12000);
+  assert.equal(est.faturasAnteriores.c1["2027-01-05"], 10000);
+  est = definirAnterior({ estado: est, cartaoId: "c1", venc: "2027-05-05", valor: 2500 });
+  assert.equal(est.faturas.c1["2027-05-05"], 2500);
+});
+
+test("média diária dos últimos 30 dias", () => {
+  const est = { ...estadoVazio(), lancamentos: [
+    { tipo: "gasto", data: "2026-12-10", valor: 3000 },
+    { tipo: "gasto", data: "2026-12-16", valor: 3000 },
+    { tipo: "gasto", data: "2026-10-01", valor: 99999 },
+    { tipo: "entrada", data: "2026-12-12", valor: 50000 },
+  ] };
+  assert.equal(mediaDiaria({ estado: est, hoje }), 200);
+});

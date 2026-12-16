@@ -6,7 +6,7 @@
 // Estratégia "rede primeiro": tenta buscar a versão mais nova no GitHub Pages;
 // se não tiver internet, usa a cópia guardada. Assim as atualizações chegam sozinhas.
 
-const CACHE = "dindin-v6"; // mudou a lista de arquivos? suba o número
+const CACHE = "dindin-v7"; // mudou a lista de arquivos? suba o número
 
 const ARQUIVOS = [
   "./",
@@ -28,6 +28,9 @@ const ARQUIVOS = [
   "./js/lancamentos.js",
   "./js/lancar.js",
   "./js/gastos.js",
+  "./js/projecao.js",
+  "./js/faturas.js",
+  "./js/futuro.js",
   "./icones/icone-192.png",
   "./icones/icone-512.png",
 ];

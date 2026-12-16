@@ -308,3 +308,82 @@ label, .linha { min-width: 0; }
 .compromissos .nome small { display: block; }
 /* Fatura que ainda não pesa neste período: valor apagado */
 .compromissos li.fora > label > strong { color: var(--apagado); font-weight: 500; }
+
+/* ---------- Abas (17/12) ---------- */
+:root { --altura-abas: 64px; }
+/* espaço embaixo para a barra de abas + o botão "+ Gastei" não taparem o fim da tela */
+main { padding-bottom: calc(var(--altura-abas) + 90px + env(safe-area-inset-bottom)); }
+.abas {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  background: var(--superficie);
+  border-top: 1px solid var(--borda);
+  padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  z-index: 8;
+}
+.abas[hidden] { display: none; }
+.abas button {
+  flex: 1;
+  background: none;
+  color: var(--apagado);
+  padding: 6px 2px;
+  font-size: 0.72rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.abas button span { font-size: 1.25rem; filter: grayscale(1); opacity: 0.7; }
+.abas button[aria-current="page"] { color: var(--ok); font-weight: 700; }
+.abas button[aria-current="page"] span { filter: none; opacity: 1; }
+.flutuante { bottom: calc(var(--altura-abas) + 14px + env(safe-area-inset-bottom)); }
+.botoes.fixos { bottom: calc(var(--altura-abas) + 12px + env(safe-area-inset-bottom)); }
+
+/* números */
+.negativo { color: var(--perigo) !important; }
+.positivo { color: var(--ok); }
+.linha-bloco.total { border-top: 1px solid var(--borda); padding-top: 8px; }
+.linha-bloco.total span { color: var(--texto); font-weight: 600; }
+.conta .linha-bloco span { color: var(--apagado); }
+
+/* listas com "cabeça" que abre (faturas e meses) */
+.faturas, .meses { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.faturas > li, .meses > li { border-bottom: 1px solid var(--borda); }
+.faturas > li:last-child, .meses > li:last-child { border-bottom: none; }
+.cabeca {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  color: var(--texto);
+  padding: 12px 0;
+  text-align: left;
+  border-radius: 0;
+}
+.cabeca .nome { flex: 1; display: flex; flex-direction: column; }
+.cabeca strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cabeca::after { content: "›"; color: var(--apagado); font-size: 1.2rem; transition: transform .15s; }
+.cabeca[aria-expanded="true"]::after { transform: rotate(90deg); }
+.detalhe { display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px; }
+
+.selo {
+  font-size: 0.72rem;
+  border-radius: 99px;
+  padding: 2px 8px;
+  border: 1px solid var(--borda);
+  color: var(--apagado);
+}
+.fatura[data-situacao="paga"] .selo { color: var(--ok); border-color: var(--ok); }
+.fatura[data-situacao="paga"] .cabeca strong { color: var(--apagado); text-decoration: line-through; }
+.fatura[data-situacao="fechada"] .selo { color: var(--alerta); border-color: var(--alerta); }
+.fatura[data-situacao="atrasada"] .selo { color: var(--perigo); border-color: var(--perigo); }
+
+/* extrato do mês (aba Futuro) */
+.extrato { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.extrato th { color: var(--apagado); font-weight: 500; text-align: left; padding: 4px 4px 6px; border-bottom: 1px solid var(--borda); }
+.extrato td { padding: 7px 4px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+.extrato th:nth-child(n+3), .extrato td:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.extrato tr:last-child td { border-bottom: none; }

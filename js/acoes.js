@@ -73,3 +73,19 @@ export function ajustarSaldo({ estado, valor, hoje }) {
   est.saldo = { valor, em: chave(hoje) };
   return est;
 }
+
+/**
+ * Valor "de antes do app" numa fatura de qualquer mês (as parcelas que a pessoa já
+ * sabia, como na planilha). O total da fatura = compras do app + esse valor, então
+ * trocamos só a parte antiga e mantemos as compras do app.
+ */
+export function definirAnterior({ estado, cartaoId, venc, valor }) {
+  const est = structuredClone(estado);
+  est.faturas[cartaoId] ??= {};
+  est.faturasAnteriores ??= {};
+  est.faturasAnteriores[cartaoId] ??= {};
+  const antes = est.faturasAnteriores[cartaoId][venc] ?? 0;
+  est.faturas[cartaoId][venc] = (est.faturas[cartaoId][venc] ?? 0) - antes + valor;
+  est.faturasAnteriores[cartaoId][venc] = valor;
+  return est;
+}

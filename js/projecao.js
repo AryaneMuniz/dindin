@@ -1,0 +1,201 @@
+// projecao.js — o "extrato do futuro", igual à planilha: dia a dia, o que entra,
+// o que sai e o saldo que vai passando de um dia para o outro, até dezembro do
+// ano que vem. Também monta a lista de faturas por mês. Funções puras (sem tela).
+//
+// O que entra na conta:
+//   + pagamentos (o valor configurado em cada um) nas datas certinhas
+//   + entradas programadas (13º, freela...) ainda não recebidas
+//   − contas fixas: no dia do pagamento que paga a conta (ou no vencimento)
+//   − faturas ainda não pagas, no dia do vencimento (o que já se sabe delas)
+//   − guardar/investir, no dia do pagamento escolhido nas metas
+//   − gasto do dia a dia (um valor por dia que a pessoa escolhe), a partir de amanhã
+// O que já passou e está pago não entra de novo; o que está atrasado entra HOJE.
+
+import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual } from "./datas.js";
+import { chaveRecebimento } from "./acoes.js";
+
+const maior = (a, b) => (a > b ? a : b);
+
+/** Dia X do mês, sem passar do último dia (31 em fevereiro → 28/29). */
+function diaNoMes(ano, mes, dia) {
+  return criarData(ano, mes, Math.min(dia, ultimoDiaDoMes(ano, mes)));
+}
+
+/** Último dia do ano que vem: até onde a planilha ia. */
+export function fimDoAnoQueVem(hoje) {
+  return criarData(hoje.getFullYear() + 1, 12, 31);
+}
+
+/** Média de gasto por dia nos últimos 30 dias (débito + crédito). Sugestão para a projeção. */
+export function mediaDiaria({ estado, hoje }) {
+  const de = chave(somarDias(hoje, -29));
+  const ate = chave(hoje);
+  const total = estado.lancamentos
+    .filter((l) => l.tipo === "gasto" && l.data >= de && l.data <= ate)
+    .reduce((s, l) => s + l.valor, 0);
+  return Math.round(total / 30);
+}
+
+/** Todos os acontecimentos futuros, cada um com data e valor (+ entra, − sai). */
+export function eventosFuturos({ config, estado, hoje, ate }) {
+  const eventos = [];
+  const pagos = estado.pagos ?? {};
+  const atual = pagamentoAtual(config.pagamentos, hoje);
+  const inicio = atual ? atual.data : hoje; // começo do período atual
+  const add = (data, tipo, nome, valor, extra = {}) =>
+    eventos.push({ data: maior(data, hoje), tipo, nome, valor, ...extra, atrasado: data < hoje });
+
+  // ---- pagamentos ----
+  if (atual && !estado.recebidos?.[chaveRecebimento(atual)]) {
+    add(atual.data, "entrada", atual.regra.nome, atual.regra.valor ?? 0, { aConfirmar: true });
+  }
+  for (const p of pagamentosEntre(config.pagamentos, somarDias(hoje, 1), ate)) {
+    if ((p.regra.valor ?? 0) > 0) add(p.data, "entrada", p.regra.nome, p.regra.valor);
+  }
+
+  // ---- entradas programadas ----
+  for (const e of config.entradasProgramadas ?? []) {
+    if (estado.recebidos?.[`prog:${e.id}`]) continue;
+    const d = lerChave(e.data);
+    if (d <= ate) add(d, "entrada", e.nome, e.valor, { aConfirmar: d <= hoje });
+  }
+
+  // ---- contas fixas ----
+  for (const conta of config.contasFixas ?? []) {
+    if (!(conta.valor > 0)) continue;
+    const regra = conta.pagamentoId && config.pagamentos.find((p) => p.id === conta.pagamentoId);
+    if (regra) {
+      // Ligada a um pagamento: sai no dia em que esse pagamento cai.
+      for (const p of pagamentosEntre([regra], inicio, ate)) {
+        if (pagos[`conta:${conta.id}:${chave(p.data)}`]) continue;
+        add(p.data, "conta", conta.nome, -conta.valor);
+      }
+    } else {
+      // Sem ligação: sai no dia do vencimento, todo mês.
+      let ano = inicio.getFullYear(), mes = inicio.getMonth() + 1;
+      for (;;) {
+        const d = diaNoMes(ano, mes, conta.dia);
+        if (d > ate) break;
+        if (d >= inicio && !pagos[`conta:${conta.id}:${chave(d)}`]) add(d, "conta", conta.nome, -conta.valor);
+        if (++mes === 13) { mes = 1; ano++; }
+      }
+    }
+  }
+
+  // ---- faturas (as que ainda não foram pagas) ----
+  for (const cartao of config.cartoes ?? []) {
+    for (const [venc, total] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
+      if (!(total > 0) || pagos[`fatura:${cartao.id}:${venc}`]) continue;
+      const d = lerChave(venc);
+      if (d <= ate) add(d, "fatura", `Fatura ${cartao.nome}`, -total, { cartaoId: cartao.id, venc });
+    }
+  }
+
+  // ---- guardar / investir ----
+  const metas = config.metas ?? {};
+  const porMes = (metas.guardar ?? 0) + (metas.investir ?? 0);
+  const regraMetas = metas.pagamentoId && config.pagamentos.find((p) => p.id === metas.pagamentoId);
+  if (porMes > 0 && regraMetas) {
+    for (const p of pagamentosEntre([regraMetas], inicio, ate)) {
+      const k = chave(p.data);
+      if (pagos[`meta:reserva:${k}`] || pagos[`meta:investir:${k}`]) continue;
+      add(p.data, "meta", "Guardar / investir", -porMes);
+    }
+  }
+
+  // Na mesma data: primeiro o que entra, depois o que sai (como no extrato do banco).
+  return eventos.sort((a, b) => a.data - b.data || b.valor - a.valor);
+}
+
+/**
+ * O extrato do futuro, mês a mês.
+ * @returns {{ meses: Array<{ano, mes, saldoInicio, entradas, saidas, diaADia, saldoFim,
+ *            menor, menorDia, eventos: Array<evento & {saldoDepois}>}>, saldoFinal, menor, menorDia }}
+ */
+export function projetar({ config, estado, hoje, ate = fimDoAnoQueVem(hoje), gastoDiario = 0 }) {
+  const eventos = eventosFuturos({ config, estado, hoje, ate });
+  const meses = [];
+  let saldo = estado.saldo.valor;
+  let menor = saldo, menorDia = hoje;
+  let i = 0;
+  let m = null;
+
+  for (let d = hoje; d <= ate; d = somarDias(d, 1)) {
+    if (!m || d.getMonth() + 1 !== m.mes) {
+      m = { ano: d.getFullYear(), mes: d.getMonth() + 1, saldoInicio: saldo, entradas: 0, saidas: 0,
+            diaADia: 0, saldoFim: saldo, menor: saldo, menorDia: d, eventos: [] };
+      meses.push(m);
+    }
+    if (d > hoje && gastoDiario > 0) {
+      saldo -= gastoDiario;
+      m.diaADia += gastoDiario;
+    }
+    for (; i < eventos.length && eventos[i].data <= d; i++) {
+      const ev = eventos[i];
+      saldo += ev.valor;
+      if (ev.valor >= 0) m.entradas += ev.valor;
+      else m.saidas -= ev.valor;
+      m.eventos.push({ ...ev, saldoDepois: saldo });
+    }
+    m.saldoFim = saldo;
+    if (saldo < m.menor) { m.menor = saldo; m.menorDia = d; }
+    if (saldo < menor) { menor = saldo; menorDia = d; }
+  }
+  return { meses, saldoFinal: saldo, menor, menorDia };
+}
+
+/** Em que dia fecha a fatura que vence em `venc` (o último fechamento antes do vencimento). */
+export function fechamentoDaFatura(cartao, venc) {
+  let ano = venc.getFullYear(), mes = venc.getMonth() + 1;
+  let d = diaNoMes(ano, mes, cartao.fechamento);
+  if (d >= venc) {
+    if (--mes === 0) { mes = 12; ano--; }
+    d = diaNoMes(ano, mes, cartao.fechamento);
+  }
+  return d;
+}
+
+/** Chave do vencimento de um cartão num mês ("2027-03" → "2027-03-05"). */
+export function vencimentoNoMes(cartao, anoMes) {
+  const [ano, mes] = anoMes.split("-").map(Number);
+  return chave(diaNoMes(ano, mes, cartao.vencimento));
+}
+
+/**
+ * Todas as faturas (pagas e por pagar), com as compras de cada uma.
+ * @returns {Array<{cartao, venc, data, fecha, total, doApp, anterior, pago, situacao, compras}>}
+ *   situacao: "paga" | "aberta" (ainda dá para comprar nela) | "fechada" | "atrasada"
+ */
+export function listarFaturas({ config, estado, hoje }) {
+  const lista = [];
+  for (const cartao of config.cartoes ?? []) {
+    const prefixo = `fatura:${cartao.id}:`;
+    const vencs = new Set(Object.keys(estado.faturas?.[cartao.id] ?? {}));
+    for (const id of Object.keys(estado.pagos ?? {})) if (id.startsWith(prefixo)) vencs.add(id.slice(prefixo.length));
+
+    for (const venc of vencs) {
+      const compras = [];
+      for (const l of estado.lancamentos) {
+        if (l.cartaoId !== cartao.id) continue;
+        (l.parcelas ?? []).forEach((p, idx) => {
+          if (p.fatura === venc) {
+            compras.push({ id: l.id, data: l.data, nome: l.descricao || l.categoria, categoria: l.categoria,
+                           parcela: idx + 1, de: l.parcelas.length, valor: p.valor });
+          }
+        });
+      }
+      const pago = estado.pagos?.[prefixo + venc] ?? null;
+      const total = pago ? pago.valor : (estado.faturas?.[cartao.id]?.[venc] ?? 0);
+      const doApp = compras.reduce((s, c) => s + c.valor, 0);
+      const anterior = pago ? (pago.anterior ?? 0) : (estado.faturasAnteriores?.[cartao.id]?.[venc] ?? 0);
+      if (!pago && total <= 0 && compras.length === 0) continue;
+
+      const data = lerChave(venc);
+      const fecha = fechamentoDaFatura(cartao, data);
+      const situacao = pago ? "paga" : data < hoje ? "atrasada" : hoje >= fecha ? "fechada" : "aberta";
+      lista.push({ cartao, venc, data, fecha, total, doApp, anterior, pago, situacao,
+                   compras: compras.sort((a, b) => a.data.localeCompare(b.data)) });
+    }
+  }
+  return lista.sort((a, b) => a.venc.localeCompare(b.venc) || a.cartao.nome.localeCompare(b.cartao.nome));
+}

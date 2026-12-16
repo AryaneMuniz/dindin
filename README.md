@@ -23,7 +23,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 |---|---|
 | `index.html` | a página (as telas são desenhadas dentro de `<main id="app">`) |
 | `css/estilo.css` | o visual |
-| `js/app.js` | o "porteiro": escolhe a tela (configuração inicial, início ou configurações) |
+| `js/app.js` | o "porteiro": escolhe a tela e cuida da barra de abas (Hoje, Faturas, Futuro, Gastos, Ajustes) |
 | `js/inicio.js` | tela principal: "você pode gastar hoje", saldo, contas do período, reserva |
 | `js/configuracao.js` | configuração inicial (passo a passo) e tela Configurações, backup |
 | `js/secoes.js` | as partes do formulário (pagamentos, saldo, cartões, contas, metas, categorias) |
@@ -33,6 +33,9 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/acoes.js` | marcar como pago, receber pagamento, ajustar saldo |
 | `js/lancar.js` | tela "Gastei / Entrou" (valor, categoria, débito ou crédito, parcelas) |
 | `js/gastos.js` | gastos do mês: por categoria, crédito × débito, lista com apagar |
+| `js/faturas.js` | aba Faturas: faturas mês a mês pelo vencimento, compras e parcelas, "paguei", parcela de antes do app |
+| `js/futuro.js` | aba Futuro: o extrato do futuro mês a mês até dezembro do ano que vem (como a planilha) |
+| `js/projecao.js` | a conta da projeção dia a dia e a lista de faturas (funções puras, com testes) |
 | `js/lancamentos.js` | o que cada lançamento faz no saldo e nas faturas (e como desfazer) |
 | `js/cartoes.js` | em qual fatura cai a compra (fechamento/vencimento) e as parcelas |
 | `js/dinheiro.js` | "1.234,56" ↔ centavos ↔ "R$" |

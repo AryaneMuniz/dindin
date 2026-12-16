@@ -35,10 +35,7 @@ export function mostrarGastos(raiz, irPara) {
   for (const l of doMes) (porDia.get(l.data) ?? porDia.set(l.data, []).get(l.data)).push(l);
 
   raiz.innerHTML = `
-    <header class="topo linha-topo">
-      <button type="button" class="link" data-nav="voltar">← Voltar</button>
-      <h1 class="titulo-tela">Gastos</h1><span></span>
-    </header>
+    <header class="topo"><h1 class="titulo-tela">Gastos</h1></header>
 
     <div class="linha-topo mes">
       <button type="button" class="secundario" data-mes="-1" aria-label="Mês anterior">‹</button>
