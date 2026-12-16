@@ -43,13 +43,16 @@ function linhaPagamento(p = {}) {
 }
 
 function linhaCartao(c = {}, rascunho) {
-  const valorAgora = c.id && c.fechamento ? rascunho.estado.faturas?.[c.id]?.[faturaAtual(c, hoje())] ?? 0 : 0;
+  const valorAgora = c.id && c.fechamento ? rascunho.estado.faturasAnteriores?.[c.id]?.[faturaAtual(c, hoje())] ?? 0 : 0;
+  const pagamentos = { "": "Com o pagamento que cai antes do vencimento" };
+  for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
   return `
   <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
     <label>Nome do cartão<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Cartão roxo"></label>
     <label>Dia do fechamento<input name="fechamento" type="number" min="1" max="31" inputmode="numeric" value="${c.fechamento ?? ""}"></label>
     <label>Dia do vencimento<input name="vencimento" type="number" min="1" max="31" inputmode="numeric" value="${c.vencimento ?? ""}"></label>
-    <label>Quanto tem na fatura aberta agora<input name="fatura" inputmode="decimal" value="${paraCampo(valorAgora)}"></label>
+    <label>Fatura aberta agora <small>(só compras de ANTES de usar o app)</small><input name="fatura" inputmode="decimal" value="${paraCampo(valorAgora)}"></label>
+    <label>Paga a fatura com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>
     <button type="button" class="remover" data-acao="remover">Remover</button>
   </fieldset>`;
 }
@@ -159,12 +162,20 @@ export const SECOES = [
           id, nome,
           fechamento: numero(campo("fechamento")),
           vencimento: numero(campo("vencimento")),
+          pagamentoId: campo("pagamentoId") || null,
         };
         if (!diaValido(c.fechamento) || !diaValido(c.vencimento)) return `"${nome}": informe os dias de fechamento e vencimento (1 a 31).`;
         // O valor digitado é o da fatura aberta agora: grava no estado, pelo vencimento.
+        // Total da fatura = compras lançadas no app + o que já tinha antes (o digitado).
+        const fa = faturaAtual(c, hoje());
+        const digitado = paraCentavos(campo("fatura")) ?? 0;
         r.estado.faturas ??= {};
         r.estado.faturas[id] ??= {};
-        r.estado.faturas[id][faturaAtual(c, hoje())] = paraCentavos(campo("fatura")) ?? 0;
+        r.estado.faturasAnteriores ??= {};
+        r.estado.faturasAnteriores[id] ??= {};
+        const doApp = Math.max(0, (r.estado.faturas[id][fa] ?? 0) - (r.estado.faturasAnteriores[id][fa] ?? 0));
+        r.estado.faturas[id][fa] = doApp + digitado;
+        r.estado.faturasAnteriores[id][fa] = digitado;
         novos.push(c);
       }
       r.config.cartoes = novos;

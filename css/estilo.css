@@ -301,3 +301,10 @@ label, .linha { min-width: 0; }
 /* "Já usava o dindin?" na configuração inicial */
 .restaurar { border: 1px dashed var(--borda); background: transparent; }
 .restaurar .botao { align-self: flex-start; }
+
+/* Lista de contas: quadradinho, nome e valor na MESMA linha
+   (o "label" geral do app é em coluna; aqui precisa ser em linha). */
+.compromissos label { flex-direction: row; color: var(--texto); text-align: left; }
+.compromissos .nome small { display: block; }
+/* Fatura que ainda não pesa neste período: valor apagado */
+.compromissos li.fora > label > strong { color: var(--apagado); font-weight: 500; }

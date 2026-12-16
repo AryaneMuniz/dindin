@@ -61,7 +61,7 @@ export function mostrarInicio(raiz, irPara) {
 
   let rotulo, valor, situacao;
   if (r.noVermelho) {
-    [rotulo, valor, situacao] = ["Até o próximo pagamento, faltam", reais(-r.livre), "vermelho"];
+    [rotulo, valor, situacao] = ["Para fechar até o próximo pagamento, falta", reais(-r.livre), "vermelho"];
   } else if (r.estourou) {
     [rotulo, valor, situacao] = ["Hoje você passou do combinado em", reais(-r.restaHoje), "estourou"];
   } else {
@@ -133,13 +133,15 @@ export function mostrarInicio(raiz, irPara) {
       ${compromissos.length === 0 ? '<p class="apagado pequeno">Nada reservado. Cadastre contas, cartões e metas nas configurações.</p>' : ""}
       <ul class="compromissos">
         ${compromissos.map((c, i) => `
-        <li class="${c.pago ? "pago" : ""}">
+        <li class="${c.pago ? "pago" : ""}${c.fora > 0 ? " fora" : ""}">
           <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
-            <span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "separar" : `vence ${diaCurto.format(c.data)}`}${c.pago && estado.pagos[c.id]?.descontou === false ? " · já estava fora do saldo" : ""}</small></span>
-            <strong>${reais(c.valor)}</strong></label>
+            <span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "separar" : `vence ${diaCurto.format(c.data)}`}${c.pago && estado.pagos[c.id]?.descontou === false ? " · já estava fora do saldo" : ""}${c.fora > 0 ? (c.valor > 0
+              ? ` · só ${reais(c.valor)} (compras no app) conta agora; ${reais(c.fora)} de antes do app fica para o próximo pagamento`
+              : " · compras de antes do app: fica para o próximo pagamento") : ""}</small></span>
+            <strong>${reais(c.total ?? c.valor)}</strong></label>
           ${perguntando === c.id ? `
           <div class="pergunta">
-            <p>Tirar <strong>${reais(c.valor)}</strong> do saldo agora?</p>
+            <p>Tirar <strong>${reais(c.total ?? c.valor)}</strong> do saldo agora?</p>
             <div class="botoes">
               <button type="button" class="primario" data-pagar="sim" data-i="${i}">Sim, paguei agora</button>
               <button type="button" class="secundario" data-pagar="nao" data-i="${i}">Não, o saldo já está certo</button>

@@ -5,8 +5,9 @@
 //  - conta fixa: se a conta está ligada a um pagamento ("pago o aluguel com o adiantamento"),
 //    ela aparece no período aberto por esse pagamento, não importa o dia do vencimento.
 //    Sem ligação, aparece se vencer dentro do período.
-//  - fatura: dinheiro do crédito já gasto = "separado para a fatura". Conta SEMPRE até
-//    ser paga, mesmo que vença depois do próximo pagamento — o dinheiro já foi.
+//  - fatura: compra no crédito lançada no app = "separado para a fatura". Conta até ser
+//    paga, mesmo que vença depois do próximo pagamento — o dinheiro já foi.
+//    O que já estava na fatura ANTES do app fica com o pagamento que paga a fatura.
 //  - meta: guardar / investir, no período do pagamento escolhido para isso.
 
 import { chave, lerChave, somarDias, proximoDiaDoMes } from "./datas.js";
@@ -46,20 +47,35 @@ export function listarCompromissos({ config, estado, hoje, atual, proximo }) {
   }
 
   // ---- faturas ----
-  // Cada fatura é guardada pelo vencimento: estado.faturas[cartaoId]["2027-01-10"] = valor.
+  // Cada fatura é guardada pelo vencimento: estado.faturas[cartaoId]["2027-01-10"] = total.
   // Contam as faturas até a ATUAL (inclusive as fechadas e ainda não pagas).
   // As depois dela só têm parcelas futuras: aparecem à parte, não pesam no dia a dia.
+  //
+  // Dentro de uma fatura há duas partes:
+  //  - compras lançadas NO APP: já pesaram no dia da compra → ficam separadas agora.
+  //  - compras de ANTES do app (o valor digitado na configuração, guardado em
+  //    estado.faturasAnteriores): não foram separadas de dinheiro nenhum, então ficam
+  //    com o pagamento que paga a fatura — o escolhido no cartão, ou, sem escolha,
+  //    o período em que a fatura vence.
   for (const cartao of config.cartoes ?? []) {
     const limite = faturaAtual(cartao, hoje);
-    for (const [venc, valor] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
+    const anteriores = estado.faturasAnteriores?.[cartao.id] ?? {};
+    for (const [venc, total] of Object.entries(estado.faturas?.[cartao.id] ?? {})) {
       if (venc > limite) continue;
       const id = `fatura:${cartao.id}:${venc}`;
       const pago = pagos[id];
-      if (pago ? venc < chave(inicioPeriodo) : !(valor > 0)) continue; // paga antiga ou zerada: some
-      lista.push({
-        id, tipo: "fatura", nome: `Fatura ${cartao.nome}`, cartaoId: cartao.id, venc,
-        valor: pago ? pago.valor : valor, data: lerChave(venc), pago: Boolean(pago),
-      });
+      const base = { id, tipo: "fatura", nome: `Fatura ${cartao.nome}`, cartaoId: cartao.id, venc, data: lerChave(venc) };
+      if (pago) {
+        if (venc >= chave(inicioPeriodo)) lista.push({ ...base, valor: pago.valor, total: pago.valor, fora: 0, pago: true });
+        continue;
+      }
+      if (!(total > 0)) continue;
+      const anterior = Math.min(anteriores[venc] ?? 0, total);
+      const destePeriodo = cartao.pagamentoId
+        ? atual?.regra.id === cartao.pagamentoId
+        : venc <= chave(ate);
+      const fora = destePeriodo ? 0 : anterior;
+      lista.push({ ...base, valor: total - fora, total, fora, pago: false });
     }
   }
 

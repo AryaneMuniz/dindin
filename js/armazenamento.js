@@ -27,7 +27,8 @@ export function estadoVazio() {
   return {
     saldo: { valor: 0, em: null }, pagos: {}, recebidos: {}, reserva: 0, investido: 0,
     lancamentos: [], // gastos e entradas (Etapa 3)
-    faturas: {},     // { cartaoId: { "2027-01-10": valorEmCentavos } }
+    faturas: {},     // { cartaoId: { "2027-01-10": valorEmCentavos } } — total de cada fatura
+    faturasAnteriores: {}, // mesma forma: a parte de cada fatura que é de ANTES do app
   };
 }
 
@@ -48,11 +49,33 @@ export function migrar(config, estado, hoje) {
   return mudou;
 }
 
+/** Antes de existir "faturasAnteriores", todo valor de fatura que não veio de um
+ *  lançamento do app era o digitado na configuração. Reconstrói essa parte. */
+export function migrarAnteriores(estado) {
+  const doApp = {};
+  for (const l of estado.lancamentos ?? []) {
+    for (const p of l.parcelas ?? []) {
+      doApp[l.cartaoId] ??= {};
+      doApp[l.cartaoId][p.fatura] = (doApp[l.cartaoId][p.fatura] ?? 0) + p.valor;
+    }
+  }
+  estado.faturasAnteriores = {};
+  for (const [cartaoId, faturas] of Object.entries(estado.faturas ?? {})) {
+    for (const [venc, total] of Object.entries(faturas)) {
+      const anterior = total - (doApp[cartaoId]?.[venc] ?? 0);
+      if (anterior > 0) (estado.faturasAnteriores[cartaoId] ??= {})[venc] = anterior;
+    }
+  }
+}
+
 /** Devolve { config, estado }. config = null quer dizer: primeiro acesso. */
 export function carregar() {
   const config = ler(CHAVE_CONFIG);
-  const estado = { ...estadoVazio(), ...(ler(CHAVE_ESTADO) ?? {}) };
-  if (migrar(config, estado, hoje())) {
+  const salvo = ler(CHAVE_ESTADO);
+  const estado = { ...estadoVazio(), ...(salvo ?? {}) };
+  let mudou = false;
+  if (salvo && !salvo.faturasAnteriores) { migrarAnteriores(estado); mudou = true; }
+  if (migrar(config, estado, hoje()) || mudou) {
     salvarConfig(config);
     salvarEstado(estado);
   }

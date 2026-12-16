@@ -21,11 +21,17 @@ export function chaveRecebimento(pagamento) {
 export function marcarPago({ config, estado, item, hoje, descontar = true }) {
   const cfg = structuredClone(config);
   const est = structuredClone(estado);
-  if (descontar) est.saldo = { valor: est.saldo.valor - item.valor, em: chave(hoje) };
-  est.pagos[item.id] = { valor: item.valor, em: chave(hoje), descontou: descontar };
+  // Fatura: paga-se o TOTAL (inclusive a parte de antes do app que ainda não contava).
+  const valorPago = item.total ?? item.valor;
+  if (descontar) est.saldo = { valor: est.saldo.valor - valorPago, em: chave(hoje) };
+  est.pagos[item.id] = { valor: valorPago, em: chave(hoje), descontou: descontar };
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};
+    est.faturasAnteriores ??= {};
+    est.faturasAnteriores[item.cartaoId] ??= {};
+    est.pagos[item.id].anterior = est.faturasAnteriores[item.cartaoId][item.venc] ?? 0;
     est.faturas[item.cartaoId][item.venc] = 0; // fatura paga zera
+    est.faturasAnteriores[item.cartaoId][item.venc] = 0;
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) + item.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) + item.valor;
@@ -44,6 +50,9 @@ export function desmarcarPago({ config, estado, item, hoje }) {
   if (item.tipo === "fatura") {
     est.faturas[item.cartaoId] ??= {};
     est.faturas[item.cartaoId][item.venc] = (est.faturas[item.cartaoId][item.venc] ?? 0) + registro.valor;
+    est.faturasAnteriores ??= {};
+    est.faturasAnteriores[item.cartaoId] ??= {};
+    est.faturasAnteriores[item.cartaoId][item.venc] = registro.anterior ?? 0;
   }
   if (item.tipo === "reserva") est.reserva = (est.reserva ?? 0) - registro.valor;
   if (item.tipo === "investir") est.investido = (est.investido ?? 0) - registro.valor;
