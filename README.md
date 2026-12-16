@@ -28,7 +28,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `css/estilo.css` | o visual |
 | `js/app.js` | o "porteiro": escolhe a tela e cuida da barra de abas (Hoje, Contas, Faturas, +, Futuro, Gastos, Ajustes) |
 | `js/inicio.js` | tela principal: "você pode gastar hoje", saldo, contas do período, reserva |
-| `js/configuracao.js` | configuração inicial (passo a passo) e tela Configurações, backup |
+| `js/configuracao.js` | configuração inicial (passo a passo) e Ajustes (menu por assunto, um assunto por vez), backup |
 | `js/secoes.js` | as partes do formulário (pagamentos, saldo, cartões, contas, metas, categorias) |
 | `js/datas.js` | calendário: dias úteis, feriados, regras de pagamento |
 | `js/calculo.js` | a conta do "pode gastar hoje" |

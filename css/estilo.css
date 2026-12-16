@@ -470,3 +470,33 @@ body[data-ocultar] :is(.valor, strong, .extrato td:nth-child(n+3), .proximo, .li
 /* Tabela do ano */
 .extrato.ano tr.atual td { color: var(--ok); }
 .extrato.ano tr.total td { font-weight: 700; border-top: 1px solid var(--borda); }
+
+/* ---------- Ajustes: menu por assunto ---------- */
+.grupo-titulo { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--apagado); margin: 18px 4px 6px; }
+.menu { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+.menu-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--texto); text-decoration: none; min-height: 52px; }
+.menu-item + .menu-item { border-top: 1px solid var(--borda); }
+.menu-item:active { background: var(--campo); }
+.menu-icone { font-size: 1.15rem; width: 1.6rem; text-align: center; }
+.menu-nome { flex: 0 0 auto; }
+.menu-resumo { flex: 1; min-width: 0; text-align: right; color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seta { color: var(--apagado); font-size: 1.3rem; line-height: 1; }
+.apagar-tudo { display: block; margin: 28px auto 8px; color: var(--perigo); font-size: 0.85rem; }
+
+.voltar-topo { display: flex; align-items: center; gap: 8px; }
+.voltar { color: var(--ok); text-decoration: none; font-size: 1.8rem; line-height: 1; padding: 0 10px 4px 0; }
+.dica summary { color: var(--apagado); font-size: 0.85rem; cursor: pointer; list-style: none; }
+.dica summary::-webkit-details-marker { display: none; }
+.dica .ajuda { margin-top: 6px; }
+
+/* itens das listas (pagamentos, cartões, contas): fechados mostram só nome + resumo */
+details.linha { display: block; padding: 0; }
+.linha summary { display: flex; align-items: baseline; gap: 10px; padding: 14px; cursor: pointer; list-style: none; }
+.linha summary::-webkit-details-marker { display: none; }
+.linha summary small { flex: 1; text-align: right; color: var(--apagado); }
+.linha summary::after { content: "›"; color: var(--apagado); transition: transform .15s; }
+.linha[open] summary::after { transform: rotate(90deg); }
+.linha .campos { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+
+body[data-ocultar] .linha summary strong { filter: none; }
+body[data-ocultar] :is(.linha summary small, .menu-resumo.valor-oculto) { filter: blur(7px); }

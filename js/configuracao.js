@@ -1,8 +1,9 @@
 // configuracao.js — as duas telas que editam a configuração:
 //   mostrarAssistente() → primeiro acesso, uma seção por vez
-//   mostrarConfiguracoes() → tudo junto, para mudar depois
+//   mostrarConfiguracoes() → Ajustes: menu por assunto, um assunto por vez
 
-import { SECOES, ligarEventos } from "./secoes.js";
+import { SECOES, ligarEventos, CATEGORIAS_PADRAO } from "./secoes.js";
+import { reais } from "./dinheiro.js";
 import { carregar, salvarConfig, salvarEstado, importar, apagarTudo, baixarBackup } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
@@ -64,7 +65,7 @@ export function mostrarAssistente(raiz, aoTerminar) {
       ${passo === 0 ? `
       <section class="secao restaurar">
         <h2>Já usava o dindin?</h2>
-        <p class="ajuda">Reinstalou ou trocou de celular? Restaure o backup (o arquivo <strong>dindin-backup-….json</strong> que você baixou em ⚙️ Configurações) e pule toda a configuração.</p>
+        <p class="ajuda">Reinstalou ou trocou de celular? Restaure o backup (o arquivo <strong>dindin-backup-….json</strong> que você baixou em ⚙️ Ajustes) e pule toda a configuração.</p>
         <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-restaurar hidden></label>
         <p class="erro" data-erro-backup hidden></p>
       </section>` : ""}`;
@@ -101,63 +102,147 @@ export function mostrarAssistente(raiz, aoTerminar) {
   desenhar();
 }
 
-// ---------- tela Configurações ----------
+// ---------- tela Ajustes ----------
+// #config        → menu: uma linha por assunto, com um resumo curtinho
+// #config/<id>   → só aquele assunto, com Salvar
+// (o # muda junto: o "voltar" do celular volta para o menu)
+
+let salvoAgora = ""; // mostra "Salvo ✓" no menu logo depois de salvar
+
+const GRUPOS = [
+  { titulo: "Dinheiro", itens: [
+    ["pagamentos", "💰", "Pagamentos"],
+    ["saldo", "🏦", "Saldo"],
+    ["metas", "🐷", "Guardar e investir"],
+  ] },
+  { titulo: "Contas e cartões", itens: [
+    ["cartoes", "💳", "Cartões"],
+    ["contasFixas", "📄", "Contas fixas"],
+  ] },
+  { titulo: "App", itens: [
+    ["nome", "👤", "Seu nome"],
+    ["categorias", "🏷️", "Categorias"],
+    ["backup", "💾", "Backup"],
+  ] },
+];
+
+const nomes = (lista) => (lista ?? []).map((x) => x.nome).join(", ");
+const curta = (k) => k ? k.split("-").reverse().slice(0, 2).join("/") : "";
+
+function resumo(id, config, estado) {
+  const contas = config.contasFixas ?? [];
+  const m = config.metas ?? {};
+  return {
+    pagamentos: nomes(config.pagamentos),
+    saldo: estado.saldo?.em ? `${reais(estado.saldo.valor)} em ${curta(estado.saldo.em)}` : "",
+    metas: m.guardar || m.investir ? `${reais((m.guardar ?? 0) + (m.investir ?? 0))}/mês` : "desligado",
+    cartoes: nomes(config.cartoes) || "nenhum",
+    contasFixas: contas.length ? `${contas.length} · ${reais(contas.reduce((t, c) => t + (c.valor ?? 0), 0))}/mês` : "nenhuma",
+    nome: config.nome || "",
+    categorias: `${(config.categorias ?? CATEGORIAS_PADRAO).length}`,
+    backup: estado.ultimoBackup ? `último ${curta(estado.ultimoBackup)}` : "nunca feito",
+  }[id];
+}
 
 export function mostrarConfiguracoes(raiz, aoSair) {
-  const { config, estado } = carregar();
-  const rascunho = { config: structuredClone(config), estado: structuredClone(estado) };
+  const aberta = location.hash.split("/")[1];
+  if (aberta === "backup") return telaBackup(raiz);
+  const secao = SECOES.find((s) => s.id === aberta);
+  if (secao) return telaSecao(raiz, secao);
+  telaMenu(raiz);
+}
 
+function telaMenu(raiz) {
+  const { config, estado } = carregar();
+  const aviso = salvoAgora;
+  salvoAgora = "";
   raiz.innerHTML = `
     <header class="topo"><h1 class="titulo-tela">Ajustes</h1></header>
+    ${aviso ? `<p class="toast" role="status">${esc(aviso)}</p>` : ""}
+    ${GRUPOS.map((g) => `
+      <h2 class="grupo-titulo">${g.titulo}</h2>
+      <nav class="menu">
+        ${g.itens.map(([id, icone, titulo]) => `
+          <a href="#config/${id}" class="menu-item">
+            <span class="menu-icone" aria-hidden="true">${icone}</span>
+            <span class="menu-nome">${titulo}</span>
+            <small class="menu-resumo${["saldo", "metas", "contasFixas"].includes(id) ? " valor-oculto" : ""}">${esc(resumo(id, config, estado))}</small>
+            <span class="seta" aria-hidden="true">›</span>
+          </a>`).join("")}
+      </nav>`).join("")}
+    <button type="button" class="link apagar-tudo" data-nav="apagar">Apagar tudo deste aparelho</button>`;
+
+  if (aviso) setTimeout(() => { const t = $(".toast", raiz); if (t) t.hidden = true; }, 2500);
+
+  raiz.onclick = (e) => {
+    if (e.target.closest("[data-nav]")?.dataset.nav !== "apagar") return;
+    if (confirm("Apagar TODOS os dados do dindin deste aparelho? Só dá para recuperar com um backup.")) {
+      apagarTudo();
+      location.hash = "";
+      location.reload();
+    }
+  };
+}
+
+function cabecalho(titulo) {
+  return `<header class="topo voltar-topo">
+    <a href="#config" class="voltar" aria-label="Voltar para Ajustes">‹</a>
+    <h1 class="titulo-tela">${esc(titulo)}</h1></header>`;
+}
+
+function telaSecao(raiz, s) {
+  const { config, estado } = carregar();
+  const rascunho = { config: structuredClone(config), estado: structuredClone(estado) };
+  const titulo = GRUPOS.flatMap((g) => g.itens).find(([id]) => id === s.id)?.[2] ?? s.titulo;
+
+  raiz.innerHTML = `
+    ${cabecalho(titulo)}
     <form class="form" novalidate>
-      ${SECOES.map((s) => secaoHtml(s, rascunho)).join("")}
+      <section class="secao" data-secao="${s.id}">
+        <details class="dica"><summary>ⓘ como funciona</summary><p class="ajuda">${esc(s.ajuda)}</p></details>
+        ${s.html(rascunho)}
+      </section>
       <p class="erro" role="alert" hidden></p>
       <div class="botoes fixos"><button type="submit" class="primario">Salvar</button></div>
-    </form>
-    <section class="secao">
-      <h2>Backup</h2>
-      <p class="ajuda">Seus dados vivem só neste aparelho. Baixe um backup de vez em quando — e use-o para passar tudo para outro celular.</p>
-      <div class="botoes">
-        <button type="button" class="secundario" data-nav="exportar">Baixar backup</button>
-        <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-nav="importar" hidden></label>
-      </div>
-      <p class="aviso-backup" hidden></p>
-    </section>
-    <section class="secao perigo">
-      <h2>Apagar tudo</h2>
-      <p class="ajuda">Apaga todos os dados deste aparelho e volta para a configuração inicial. Não tem como desfazer (a não ser com um backup).</p>
-      <button type="button" class="perigo" data-nav="apagar">Apagar tudo</button>
-    </section>`;
+    </form>`;
 
   ligarEventos(raiz, rascunho);
 
   raiz.onsubmit = (e) => {
     e.preventDefault();
-    const saldoAntes = $('[name="saldo"]', raiz).defaultValue;
-    for (const s of SECOES) {
-      const erro = lerSecao(s, raiz, rascunho);
-      if (erro) {
-        const caixa = $(".erro", raiz);
-        caixa.textContent = erro;
-        caixa.hidden = false;
-        caixa.scrollIntoView({ block: "center" });
-        return;
-      }
+    const campoSaldo = $('[name="saldo"]', raiz);
+    const erro = lerSecao(s, raiz, rascunho);
+    if (erro) {
+      const caixa = $(".erro", raiz);
+      caixa.textContent = erro;
+      caixa.hidden = false;
+      caixa.scrollIntoView({ block: "center" });
+      return;
     }
     // Só regrava o saldo (com a data de hoje) se a pessoa mudou o número.
-    if ($('[name="saldo"]', raiz).value === saldoAntes) rascunho.saldoInformado = null;
+    if (campoSaldo && campoSaldo.value === campoSaldo.defaultValue) rascunho.saldoInformado = null;
     gravar(rascunho, { primeiraVez: false });
-    aoSair();
+    salvoAgora = "Salvo ✓";
+    location.hash = "#config";
   };
+}
+
+function telaBackup(raiz) {
+  const { estado } = carregar();
+  raiz.innerHTML = `
+    ${cabecalho("Backup")}
+    <section class="secao">
+      <p class="ajuda">Seus dados ficam só neste aparelho. ${estado.ultimoBackup ? `Último backup: ${curta(estado.ultimoBackup)}.` : "Você ainda não fez nenhum."}</p>
+      <button type="button" class="primario" data-nav="exportar">Baixar backup</button>
+      <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-nav="importar" hidden></label>
+      <p class="erro aviso-backup" hidden></p>
+    </section>`;
 
   raiz.onclick = (e) => {
-    const nav = e.target.closest("[data-nav]")?.dataset.nav;
-    if (nav === "sair") aoSair();
-    if (nav === "exportar") baixarBackup();
-    if (nav === "apagar" && confirm("Apagar TODOS os dados do dindin deste aparelho?")) {
-      apagarTudo();
-      location.reload();
-    }
+    if (e.target.closest("[data-nav]")?.dataset.nav !== "exportar") return;
+    baixarBackup();
+    salvoAgora = "Backup baixado ✓";
+    location.hash = "#config";
   };
 
   raiz.onchange = async (e) => {
@@ -165,7 +250,8 @@ export function mostrarConfiguracoes(raiz, aoSair) {
     const aviso = $(".aviso-backup", raiz);
     try {
       importar(JSON.parse(await e.target.files[0].text()));
-      aoSair();
+      salvoAgora = "Backup restaurado ✓";
+      location.hash = "#config";
     } catch (erro) {
       aviso.textContent = erro.message.startsWith("Esse") ? erro.message : "Não consegui ler esse arquivo.";
       aviso.hidden = false;

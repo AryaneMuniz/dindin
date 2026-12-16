@@ -6,7 +6,7 @@
 // "rascunho" = cópia de { config, estado } que só é salva quando a pessoa confirma.
 
 import { esc, opcoes, novoId, $, $$ } from "./ui.js";
-import { paraCentavos, paraCampo } from "./dinheiro.js";
+import { paraCentavos, paraCampo, reais } from "./dinheiro.js";
 import { faturaAtual } from "./cartoes.js";
 import { moverVencimento } from "./acoes.js";
 import { hoje } from "./datas.js";
@@ -24,11 +24,30 @@ const TIPOS = {
 const MODOS = { antecipa: "Antecipa (dia útil antes)", adia: "Adia (dia útil depois)", mantem: "Mantém a data" };
 
 // ---------- linhas das listas ----------
+// Cada item é um <details>: fechado mostra só nome + resumo; tocando, abre os campos.
+// Item novo (ainda sem id) já vem aberto.
+
+function item(classeId, novo, titulo, resumo, campos, extra = "") {
+  return `
+  <details class="linha" ${classeId}${extra}${novo ? " open" : ""}>
+    <summary><strong>${esc(titulo)}</strong><small>${esc(resumo)}</small></summary>
+    <div class="campos">${campos}
+      <button type="button" class="remover" data-acao="remover">Remover</button>
+    </div>
+  </details>`;
+}
+
+export function quandoCai(p) {
+  if (p.tipo === "ultimo_dia") return "último dia";
+  if (p.tipo === "dia_util") return `${p.n}º dia útil`;
+  if (p.tipo === "semanal") return p.aCadaSemanas === 2 ? "a cada 2 semanas" : "toda semana";
+  return `dia ${p.dia}`;
+}
 
 function linhaPagamento(p = {}) {
   const tipo = p.tipo ?? "dia_fixo";
-  return `
-  <fieldset class="linha" data-id="${esc(p.id ?? novoId())}" data-tipo="${tipo}">
+  return item(`data-id="${esc(p.id ?? novoId())}"`, !p.id, p.nome || "Novo pagamento",
+    p.id ? `${quandoCai(p)} · ${reais(p.valor ?? 0)}` : "", `
     <label>Nome<input name="nome" value="${esc(p.nome ?? "")}" placeholder="Ex.: Salário"></label>
     <label>Valor esperado<input name="valor" inputmode="decimal" value="${paraCampo(p.valor)}" placeholder="0,00"></label>
     <label>Quando cai<select name="tipo">${opcoes(TIPOS, tipo)}</select></label>
@@ -38,37 +57,32 @@ function linhaPagamento(p = {}) {
     <label class="nao-dia_util">Se cair em fim de semana ou feriado<select name="seNaoForDiaUtil">${opcoes(MODOS, p.seNaoForDiaUtil ?? "antecipa")}</select></label>
     <label><span class="so-semanal">Data do 1º pagamento</span><span class="nao-semanal">Vale a partir de <small>(opcional)</small></span>
       <input name="inicio" type="date" value="${esc(p.inicio ?? "")}"></label>
-    <label>Vale até <small>(trocou de emprego? opcional)</small><input name="fim" type="date" value="${esc(p.fim ?? "")}"></label>
-    <button type="button" class="remover" data-acao="remover">Remover</button>
-  </fieldset>`;
+    <label>Vale até <small>(opcional)</small><input name="fim" type="date" value="${esc(p.fim ?? "")}"></label>`,
+    ` data-tipo="${tipo}"`);
 }
 
 function linhaCartao(c = {}, rascunho) {
   const valorAgora = c.id && c.fechamento ? rascunho.estado.faturasAnteriores?.[c.id]?.[faturaAtual(c, hoje())] ?? 0 : 0;
   const pagamentos = { "": "Com o pagamento que cai antes do vencimento" };
   for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
-  return `
-  <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
+  return item(`data-id="${esc(c.id ?? novoId())}"`, !c.id, c.nome || "Novo cartão",
+    c.id ? `fecha ${c.fechamento} · vence ${c.vencimento}` : "", `
     <label>Nome do cartão<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Cartão roxo"></label>
     <label>Dia do fechamento<input name="fechamento" type="number" min="1" max="31" inputmode="numeric" value="${c.fechamento ?? ""}"></label>
     <label>Dia do vencimento<input name="vencimento" type="number" min="1" max="31" inputmode="numeric" value="${c.vencimento ?? ""}"></label>
     <label>Fatura aberta agora <small>(só compras de ANTES de usar o app)</small><input name="fatura" inputmode="decimal" value="${paraCampo(valorAgora)}"></label>
-    <label>Paga a fatura com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>
-    <button type="button" class="remover" data-acao="remover">Remover</button>
-  </fieldset>`;
+    <label>Paga a fatura com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>`);
 }
 
 function linhaConta(c = {}, rascunho) {
   const pagamentos = { "": "Pela data de vencimento" };
   for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
-  return `
-  <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
+  return item(`data-id="${esc(c.id ?? novoId())}"`, !c.id, c.nome || "Nova conta",
+    c.id ? `dia ${c.dia} · ${reais(c.valor ?? 0)}` : "", `
     <label>Conta<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Aluguel"></label>
     <label>Valor<input name="valor" inputmode="decimal" value="${paraCampo(c.valor)}" placeholder="0,00"></label>
     <label>Dia do vencimento<input name="dia" type="number" min="1" max="31" inputmode="numeric" value="${c.dia ?? ""}"></label>
-    <label>Pago com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>
-    <button type="button" class="remover" data-acao="remover">Remover</button>
-  </fieldset>`;
+    <label>Pago com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>`);
 }
 
 const LINHAS = { pagamentos: linhaPagamento, cartoes: linhaCartao, contasFixas: linhaConta };
@@ -269,6 +283,12 @@ export function ligarEventos(raiz, rascunho) {
       destino.insertAdjacentHTML("beforeend", LINHAS[nome]({}, rascunho));
       destino.lastElementChild.querySelector("input")?.focus();
     }
+  });
+  // O nome digitado já aparece no título do item.
+  raiz.addEventListener("input", (e) => {
+    if (e.target.name !== "nome") return;
+    const titulo = e.target.closest(".linha")?.querySelector("summary strong");
+    if (titulo) titulo.textContent = e.target.value || "Sem nome";
   });
   raiz.addEventListener("change", (e) => {
     if (e.target.name === "tipo") e.target.closest(".linha").dataset.tipo = e.target.value;

@@ -36,7 +36,8 @@ function desenhar() {
   // Guarda qual tela e qual dia estão desenhados (ver o "visibilitychange" lá embaixo).
   document.body.dataset.dia = chave(hoje());
   document.body.toggleAttribute("data-ocultar", localStorage.getItem("dindin.ocultar") === "1");
-  const tela = !config ? "assistente" : location.hash.slice(1) || "inicio";
+  // "#config/cartoes" é a aba Ajustes (config) aberta num assunto.
+  const tela = !config ? "assistente" : location.hash.slice(1).split("/")[0] || "inicio";
   document.body.dataset.tela = tela;
   // Abas: aparecem nas telas principais e marcam a aba aberta.
   const abas = document.getElementById("abas");
@@ -46,7 +47,7 @@ function desenhar() {
     else b.removeAttribute("aria-current");
   }
   if (!config) return mostrarAssistente(novo, () => irPara("inicio"));
-  if (location.hash === "#config") return mostrarConfiguracoes(novo, () => irPara("inicio"));
+  if (tela === "config") return mostrarConfiguracoes(novo, () => irPara("inicio"));
   if (location.hash === "#lancar") return mostrarLancar(novo, irPara, avisar);
   if (location.hash === "#entrada") return mostrarLancar(novo, irPara, avisar, { tipoInicial: "entrada" });
   if (location.hash === "#gastos") return mostrarGastos(novo, irPara);
