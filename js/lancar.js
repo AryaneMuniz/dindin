@@ -41,7 +41,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         <label><input type="radio" name="forma" value="debito"${ultima.forma !== "credito" ? " checked" : ""}><span>Débito / Pix</span></label>
         <label><input type="radio" name="forma" value="credito"${ultima.forma === "credito" && cartoes.length ? " checked" : ""}${cartoes.length ? "" : " disabled"}><span>Crédito</span></label>
       </fieldset>
-      ${cartoes.length ? "" : '<p class="so-gasto pequeno apagado">Para lançar no crédito, cadastre um cartão em ⚙️ Configurações.</p>'}
+      ${cartoes.length ? "" : '<p class="so-gasto pequeno apagado">Para lançar no crédito, cadastre um cartão em Ajustes.</p>'}
 
       <div class="so-credito">
         ${cartoes.length > 1 ? `<fieldset class="chips" aria-label="Cartão">

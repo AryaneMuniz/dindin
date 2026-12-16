@@ -41,6 +41,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/futuro.js` | aba Futuro: o extrato do futuro mês a mês até dezembro do ano que vem (como a planilha) |
 | `js/grafico.js` | o gráfico do saldo mês a mês (SVG) da aba Futuro |
 | `js/resumo.js` | resumo do mês e do ano: entrou, gastou, guardou, economia % |
+| `js/icones.js` | os ícones de linha (SVG) usados no lugar de emojis |
 | `js/rapido.js` | atalhos de gasto rápido (os gastos que mais se repetem) |
 | `js/projecao.js` | a conta da projeção dia a dia e a lista de faturas (funções puras, com testes) |
 | `js/lancamentos.js` | o que cada lançamento faz no saldo e nas faturas (e como desfazer) |

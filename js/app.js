@@ -13,8 +13,10 @@ import { mostrarFaturas } from "./faturas.js";
 import { mostrarContas } from "./contas.js";
 import { mostrarFuturo } from "./futuro.js";
 import { hoje, chave } from "./datas.js";
+import { preencherIcones } from "./icones.js";
 
 let raiz = document.getElementById("app");
+preencherIcones(document.getElementById("abas"));
 
 function irPara(tela) {
   const alvo = ["config", "lancar", "entrada", "gastos", "faturas", "futuro", "contas"].includes(tela) ? `#${tela}` : "";

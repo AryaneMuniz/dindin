@@ -500,3 +500,15 @@ details.linha { display: block; padding: 0; }
 
 body[data-ocultar] .linha summary strong { filter: none; }
 body[data-ocultar] :is(.linha summary small, .menu-resumo.valor-oculto) { filter: blur(7px); }
+
+/* ---------- ícones de linha (no lugar dos emojis) ---------- */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
+.abas button span[data-icone] { filter: none; opacity: 1; line-height: 0; }
+.abas button span[data-icone] .ic { width: 24px; height: 24px; }
+.menu-icone { display: grid; place-items: center; color: var(--ok); }
+.menu-icone .ic { width: 22px; height: 22px; }
+.olho { color: var(--apagado); display: grid; place-items: center; }
+.olho .ic { width: 22px; height: 22px; }
+.compromissos .nome .ic { color: var(--apagado); margin-right: 6px; }
+.lembrete .ic, .grupo-atrasado h2 .ic, .proximo .ic { margin-right: 4px; }
+.dica summary .ic { width: 1em; height: 1em; vertical-align: -0.15em; }

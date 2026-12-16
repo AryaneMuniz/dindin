@@ -8,6 +8,7 @@ import { gastoDoDia } from "./lancamentos.js";
 import { marcarPago, desmarcarPago } from "./acoes.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
+import { icone } from "./icones.js";
 
 let perguntando = null; // id do item que está perguntando "tirar do saldo?"
 
@@ -29,7 +30,7 @@ export function mostrarContas(raiz) {
     return `
         <li class="${c.pago ? "pago" : c.atrasado ? "atrasado" : ""}">
           <label><input type="checkbox" data-item="${i}"${c.pago ? " checked" : ""}>
-            <span class="nome">${c.tipo === "fatura" ? "💳 " : ""}${esc(c.nome)}</span>
+            <span class="nome"><span>${c.tipo === "fatura" ? icone("cartao") : ""}${esc(c.nome)}</span></span>
             <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
             <strong>${reais(v)}</strong></label>
           ${perguntando === c.id ? `
@@ -55,7 +56,7 @@ export function mostrarContas(raiz) {
     ${grupos.map((g) => `
     <section class="bloco${g.atrasadas ? " grupo-atrasado" : ""}">
       <div class="linha-topo">
-        <h2>${g.atrasadas ? "⚠️ Atrasadas" : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
+        <h2>${g.atrasadas ? `${icone("alerta")} Atrasadas` : `${esc(g.pagamento.regra.nome)} <small>${diaCurto.format(g.pagamento.data)}</small>`}</h2>
         <strong class="${g.falta ? "" : "positivo"}">${g.falta ? `falta ${reais(g.falta)}` : "tudo pago ✓"}</strong>
       </div>
       <ul class="compromissos">${g.itens.map(linha).join("")}</ul>

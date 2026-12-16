@@ -4,6 +4,7 @@
 
 import { SECOES, ligarEventos, CATEGORIAS_PADRAO } from "./secoes.js";
 import { reais } from "./dinheiro.js";
+import { icone } from "./icones.js";
 import { carregar, salvarConfig, salvarEstado, importar, apagarTudo, baixarBackup } from "./armazenamento.js";
 import { hoje, chave, pagamentoAtual } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
@@ -59,13 +60,13 @@ export function mostrarAssistente(raiz, aoTerminar) {
         <div class="botoes">
           ${passo > 0 ? '<button type="button" class="secundario" data-nav="voltar">Voltar</button>' : "<span></span>"}
           ${!s.obrigatoria && !ultimo ? '<button type="button" class="link" data-nav="pular">Pular</button>' : ""}
-          <button type="submit" class="primario">${ultimo ? "Começar ✨" : "Próximo"}</button>
+          <button type="submit" class="primario">${ultimo ? "Começar" : "Próximo"}</button>
         </div>
       </form>
       ${passo === 0 ? `
       <section class="secao restaurar">
         <h2>Já usava o dindin?</h2>
-        <p class="ajuda">Reinstalou ou trocou de celular? Restaure o backup (o arquivo <strong>dindin-backup-….json</strong> que você baixou em ⚙️ Ajustes) e pule toda a configuração.</p>
+        <p class="ajuda">Reinstalou ou trocou de celular? Restaure o backup (o arquivo <strong>dindin-backup-….json</strong> que você baixou em Ajustes) e pule toda a configuração.</p>
         <label class="botao secundario">Restaurar backup<input type="file" accept="application/json,.json" data-restaurar hidden></label>
         <p class="erro" data-erro-backup hidden></p>
       </section>` : ""}`;
@@ -111,18 +112,18 @@ let salvoAgora = ""; // mostra "Salvo ✓" no menu logo depois de salvar
 
 const GRUPOS = [
   { titulo: "Dinheiro", itens: [
-    ["pagamentos", "💰", "Pagamentos"],
-    ["saldo", "🏦", "Saldo"],
-    ["metas", "🐷", "Guardar e investir"],
+    ["pagamentos", "carteira", "Pagamentos"],
+    ["saldo", "banco", "Saldo"],
+    ["metas", "alvo", "Guardar e investir"],
   ] },
   { titulo: "Contas e cartões", itens: [
-    ["cartoes", "💳", "Cartões"],
-    ["contasFixas", "📄", "Contas fixas"],
+    ["cartoes", "cartao", "Cartões"],
+    ["contasFixas", "documento", "Contas fixas"],
   ] },
   { titulo: "App", itens: [
-    ["nome", "👤", "Seu nome"],
-    ["categorias", "🏷️", "Categorias"],
-    ["backup", "💾", "Backup"],
+    ["nome", "pessoa", "Seu nome"],
+    ["categorias", "etiqueta", "Categorias"],
+    ["backup", "baixar", "Backup"],
   ] },
 ];
 
@@ -162,9 +163,9 @@ function telaMenu(raiz) {
     ${GRUPOS.map((g) => `
       <h2 class="grupo-titulo">${g.titulo}</h2>
       <nav class="menu">
-        ${g.itens.map(([id, icone, titulo]) => `
+        ${g.itens.map(([id, ic, titulo]) => `
           <a href="#config/${id}" class="menu-item">
-            <span class="menu-icone" aria-hidden="true">${icone}</span>
+            <span class="menu-icone">${icone(ic)}</span>
             <span class="menu-nome">${titulo}</span>
             <small class="menu-resumo${["saldo", "metas", "contasFixas"].includes(id) ? " valor-oculto" : ""}">${esc(resumo(id, config, estado))}</small>
             <span class="seta" aria-hidden="true">›</span>
@@ -199,7 +200,7 @@ function telaSecao(raiz, s) {
     ${cabecalho(titulo)}
     <form class="form" novalidate>
       <section class="secao" data-secao="${s.id}">
-        <details class="dica"><summary>ⓘ como funciona</summary><p class="ajuda">${esc(s.ajuda)}</p></details>
+        <details class="dica"><summary>${icone("info")} como funciona</summary><p class="ajuda">${esc(s.ajuda)}</p></details>
         ${s.html(rascunho)}
       </section>
       <p class="erro" role="alert" hidden></p>

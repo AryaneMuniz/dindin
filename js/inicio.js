@@ -12,6 +12,7 @@ import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { gastoDoDia, removerLancamento, adicionarLancamento } from "./lancamentos.js";
 import { itemHtml } from "./gastos.js";
 import { esc, $, novoId, diaExtenso, diaCurto } from "./ui.js";
+import { icone } from "./icones.js";
 
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
 let aviso = "";             // mensagem rápida ("R$ 30 lançado ✓") para a próxima vez que a tela abrir
@@ -108,7 +109,7 @@ export function mostrarInicio(raiz, irPara) {
     <header class="topo">
       <div class="linha-topo">
         <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
-        <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${oculto ? "🙈" : "👁️"}</button>
+        <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${icone(oculto ? "olhoFechado" : "olho")}</button>
       </div>
     </header>
 
@@ -143,13 +144,13 @@ export function mostrarInicio(raiz, irPara) {
 
     ${lembrar.length ? `
     <button type="button" class="lembrete${lembrar.some((c) => c.atrasado) ? " urgente" : ""}" data-nav="contas">
-      ${lembrar.slice(0, 3).map((c) => `<span>${c.atrasado ? "⚠️" : "⏰"} <b>${quando(c)}:</b> ${esc(c.nome)} <strong>${reais(c.total ?? c.valor)}</strong></span>`).join("")}
+      ${lembrar.slice(0, 3).map((c) => `<span>${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)} <strong>${reais(c.total ?? c.valor)}</strong></span>`).join("")}
       ${lembrar.length > 3 ? `<span class="apagado">+ ${lembrar.length - 3}</span>` : ""}
     </button>` : ""}
 
     ${lembrarBackup ? `
     <section class="lembrete backup">
-      <span>💾 Faz tempo sem backup.</span>
+      <span>${icone("baixar")} Faz tempo sem backup.</span>
       <span><button type="button" class="link pequeno" data-acao="backup">baixar</button>
         <button type="button" class="link pequeno" data-acao="backup-depois">depois</button></span>
     </section>` : ""}

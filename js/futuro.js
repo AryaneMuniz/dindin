@@ -8,6 +8,7 @@ import { hoje } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, diaCurto } from "./ui.js";
 import { graficoSaldo } from "./grafico.js";
+import { icone } from "./icones.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const dataLonga = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -29,7 +30,7 @@ export function mostrarFuturo(raiz) {
     <section class="cartao" data-estado="${r.saldoFinal < 0 ? "vermelho" : "ok"}">
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
       <p class="valor">${reais(r.saldoFinal)}</p>
-      <p class="proximo">${r.menor < 0 ? "⚠️ " : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
+      <p class="proximo">${r.menor < 0 ? icone("alerta") : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
     </section>
 
     <section class="bloco">
