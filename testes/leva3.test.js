@@ -49,7 +49,10 @@ test("calendário: um evento por conta e por cartão, todo mês, sem valores", (
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 3);
   assert.match(ics, /SUMMARY:Vence: Luz/);
   assert.match(ics, /DTSTART;VALUE=DATE:20270110/); // dia 10 já passou em dezembro
-  assert.match(ics, /BYMONTHDAY=-1/);                // dia 31 = último dia do mês
+  assert.match(ics, /BYMONTHDAY=28,29,30,31;BYSETPOS=-1/); // dia 31 = último dia do mês
+  const trinta = gerarIcs({ config: { contasFixas: [{ id: "f", nome: "Facul", dia: 30 }] }, hoje });
+  assert.match(trinta, /BYMONTHDAY=28,29,30;BYSETPOS=-1/);   // 30 (não 31); fev = último dia
+  assert.match(trinta, /DTSTART;VALUE=DATE:20261230/);
   assert.match(ics, /DTSTART;VALUE=DATE:20261231/);
   assert.match(ics, /TRIGGER:-PT15H/);
   assert.doesNotMatch(ics, /R\$|90,00/);

@@ -5,8 +5,11 @@
 
 const ics = (t) => String(t).replace(/([\\,;])/g, "\\$1").replace(/\n/g, "\\n");
 
-/** Dia 29, 30 e 31 não existem em todo mês: vira "último dia do mês" (-1). */
-const diaDoMes = (dia) => (dia >= 29 ? -1 : dia);
+/** Dia 29, 30 e 31 não existem em todo mês. "O último entre 28 e o dia" (BYSETPOS=-1):
+ *  dia 30 cai no 30 (não no 31) e, em fevereiro, no último dia. */
+const regraDoDia = (dia) => (dia >= 29
+  ? `BYMONTHDAY=${Array.from({ length: dia - 27 }, (_, i) => 28 + i).join(",")};BYSETPOS=-1`
+  : `BYMONTHDAY=${dia}`);
 
 function evento({ uid, titulo, dia, hoje }) {
   // Começa no próximo vencimento (este mês, se ainda não passou).
@@ -23,7 +26,7 @@ function evento({ uid, titulo, dia, hoje }) {
     `DTSTAMP:${d}T120000Z`,
     `DTSTART;VALUE=DATE:${d}`,
     `DTEND;VALUE=DATE:${df}`,
-    `RRULE:FREQ=MONTHLY;BYMONTHDAY=${diaDoMes(dia)}`,
+    `RRULE:FREQ=MONTHLY;${regraDoDia(dia)}`,
     `SUMMARY:${ics(titulo)}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
