@@ -11,6 +11,7 @@ import { esc, $, diaCurto } from "./ui.js";
 import { numero, barra, pegarFoco, destacar } from "./movimento.js";
 import { compartilharResumo } from "./compartilhar.js";
 import { icone } from "./icones.js";
+import { seloCategoria, rostoDaCategoria, historicoCategoria } from "./categorias.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -66,6 +67,38 @@ export function mostrarGastos(raiz, irPara) {
   const doAno = verAno ? resumoDoAno({ estado, ano }) : null;
   const nomeMesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
+  /** Gráfico dos últimos 6 meses da categoria escolhida. Tocar numa barra abre aquele mês. */
+  const historicoHtml = (cat) => {
+    const h = historicoCategoria({ estado, categoria: cat, anoMes: mesVisto });
+    const topo = Math.max(1, ...h.map((x) => x.valor));
+    const media = h.reduce((s, x) => s + x.valor, 0) / h.length;
+    const [W, base, alto] = [300, 92, 64];
+    const passo = W / h.length, larg = Math.min(24, passo * 0.45);
+    const mesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
+    const yMedia = base - (media / topo) * alto;
+    const barras = h.map((x, i) => {
+      const alt = (x.valor / topo) * alto, x0 = passo * i + (passo - larg) / 2, y = base - alt, r = Math.min(4, alt);
+      const nomeM = mesCurto.format(lerChave(`${x.anoMes}-01`)).replace(".", "");
+      const atual = x.anoMes === mesVisto;
+      return `
+        <g class="barra-mes${atual ? " atual" : ""}" data-ir-mes="${x.anoMes}"><title>${nomeM}: ${reais(x.valor)}</title>
+          <rect class="alvo" x="${passo * i}" y="0" width="${passo}" height="112"/>
+          ${alt > 0 ? `<path d="M${x0} ${base}V${y + r}Q${x0} ${y} ${x0 + r} ${y}H${x0 + larg - r}Q${x0 + larg} ${y} ${x0 + larg} ${y + r}V${base}Z"/>` : ""}
+          ${atual ? `<text class="rotulo" x="${x0 + larg / 2}" y="${y - 6}" text-anchor="middle">${reais(x.valor).replace(/,\d\d$/, "")}</text>` : ""}
+          <text x="${x0 + larg / 2}" y="108" text-anchor="middle">${nomeM}</text>
+        </g>`;
+    }).join("");
+    return `
+      <figure class="grafico-cat" style="--c: var(--cat-${rostoDaCategoria(cat).cor})">
+        <svg viewBox="0 12 ${W} 100" role="img" aria-label="${esc(cat)} nos últimos 6 meses">
+          <line class="base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+          ${media > 0 ? `<line class="media" x1="0" x2="${W}" y1="${yMedia}" y2="${yMedia}"/>` : ""}
+          ${barras}
+        </svg>
+        <figcaption>média ${reais(Math.round(media))}/mês · toque num mês para abrir</figcaption>
+      </figure>`;
+  };
+
   // Agrupa a lista por dia
   const porDia = new Map();
   const daLista = editandoLimite ? doMes.filter((l) => l.tipo === "gasto" && l.categoria === editandoLimite) : doMes;
@@ -88,11 +121,12 @@ export function mostrarGastos(raiz, irPara) {
         const uso = lim ? v / lim : null;
         const estadoBarra = uso == null ? "" : uso > 1 ? "passou" : uso >= 0.8 ? "perto" : "";
         return `
-        <div class="categoria${editandoLimite === cat ? " ativa" : ""}">
-          <div class="linha-bloco"><span><button type="button" class="link-cat" data-limite="${esc(cat)}">${esc(cat)}</button> ${variacao(cat)}</span>
+        <div class="categoria${editandoLimite === cat ? " ativa" : ""}" style="--c: var(--cat-${rostoDaCategoria(cat).cor})">
+          <div class="linha-bloco"><span><button type="button" class="link-cat" data-limite="${esc(cat)}">${seloCategoria(cat)}${esc(cat)}</button> ${variacao(cat)}</span>
             <strong>${reais(v)}${lim ? ` <small>de ${reais(lim)}</small>` : ""}</strong></div>
           <div class="progresso ${estadoBarra}">${barra(`cat:${mesVisto}:${cat}`, (lim ? uso : v / maior) * 100)}</div>
           ${uso > 1 ? `<p class="pequeno negativo">Passou ${reais(v - lim)} do limite</p>` : ""}
+          ${editandoLimite === cat ? historicoHtml(cat) : ""}
           ${editandoLimite === cat ? `
           <form class="inline" data-form="limite" data-cat="${esc(cat)}">
             <input name="valor" inputmode="decimal" placeholder="Limite no mês (0 = sem)" value="${lim ? paraCampo(lim) : ""}" aria-label="Limite de ${esc(cat)}">
@@ -185,6 +219,8 @@ export function mostrarGastos(raiz, irPara) {
     if (editarId) { editar(editarId, "gastos"); return irPara("lancar"); }
     const cat = e.target.closest("[data-limite]")?.dataset.limite;
     if (cat !== undefined) { editandoLimite = editandoLimite === cat ? null : cat; return mostrarGastos(raiz, irPara); }
+    const irMes = e.target.closest("[data-ir-mes]")?.dataset.irMes;
+    if (irMes) { mesVisto = irMes; return mostrarGastos(raiz, irPara); }
     const passo = e.target.closest("[data-mes]")?.dataset.mes;
     if (passo) {
       const d = new Date(ano, mes - 1 + Number(passo), 1);
@@ -219,6 +255,7 @@ export function itemHtml(l, cartoes, comData = false) {
   ].filter(Boolean).join(" · ");
   return `
   <li class="${l.tipo}">
+    ${seloCategoria(l.tipo === "entrada" ? "entrada" : l.categoria)}
     <button type="button" class="nome editar" data-editar="${esc(l.id)}" aria-label="Editar ${esc(titulo)}">${esc(titulo)}<small>${esc(detalhe)}</small></button>
     <strong>${l.tipo === "entrada" ? "+ " : ""}${reais(l.valor)}</strong>
     <button type="button" class="apagar" data-apagar="${esc(l.id)}" aria-label="Apagar lançamento">×</button>

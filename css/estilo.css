@@ -747,3 +747,35 @@ button.mini-item > span::after { content: " ›"; color: var(--ok); }
   :root[data-tema="auto"] :is(.cartao, .bloco, .secao, .menu) { box-shadow: 0 1px 3px var(--sombra); }
 }
 html { transition: background-color .25s; }
+
+/* ---------- Categorias com rosto (16/12) ----------
+   Cores: paleta categórica testada para daltonismo (claro e escuro têm tons próprios).
+   A cor sempre acompanha o NOME da categoria — nunca aparece sozinha. */
+:root { --cat-0: var(--apagado); --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; }
+:root[data-tema="claro"] { --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; }
+@media (prefers-color-scheme: light) {
+  :root[data-tema="auto"] { --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600; --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; }
+}
+.selo-cat { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px;
+  background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.selo-cat .ic { width: 19px; height: 19px; vertical-align: 0; }
+.link-cat { display: inline-flex; align-items: center; gap: 10px; color: var(--texto); }
+.link-cat .selo-cat { width: 28px; height: 28px; border-radius: 9px; }
+.link-cat .selo-cat .ic { width: 16px; height: 16px; }
+.lancamentos li { gap: 12px; }
+
+/* gráfico da categoria (Gastos → toque numa categoria) */
+.grafico-cat { margin: 6px 0 2px; display: flex; flex-direction: column; gap: 4px; }
+.grafico-cat svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grafico-cat .base { stroke: var(--borda); stroke-width: 1; }
+.grafico-cat .media { stroke: var(--apagado); stroke-width: 1; stroke-dasharray: 4 4; }
+.grafico-cat .barra-mes path { fill: var(--c); opacity: 0.45; transition: opacity .2s; }
+.grafico-cat .barra-mes.atual path { opacity: 1; }
+.grafico-cat .barra-mes:active path { opacity: 0.8; }
+.grafico-cat .alvo { fill: transparent; cursor: pointer; }
+.grafico-cat text { fill: var(--apagado); font-size: 10px; }
+.grafico-cat .rotulo { fill: var(--texto); font-weight: 700; }
+.grafico-cat figcaption { color: var(--apagado); font-size: 0.8rem; }
+.categoria .progresso:not(.perto):not(.passou) span { background: var(--c); }
+.grafico-cat .barra-mes path { opacity: 0.5; }
+.grafico-cat .barra-mes.atual path { opacity: 1; }
