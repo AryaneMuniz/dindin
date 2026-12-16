@@ -4,6 +4,7 @@
 import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
 import { adicionarLancamento, editarLancamento, gastoDoDia } from "./lancamentos.js";
 import { podeGastar } from "./projecao.js";
+import { sugerirCategoria, descricoesFrequentes, avisosDeLimite } from "./sugestao.js";
 import { vencimentoDaCompra, dividirParcelas } from "./cartoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { paraCentavos, reais } from "./dinheiro.js";
@@ -67,7 +68,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         <p class="pequeno info-fatura"></p>
       </div>
 
-      <label>Descrição <small>(opcional)</small><input name="descricao" placeholder="Ex.: padaria" autocomplete="off"></label>
+      <label>Descrição <small>(opcional)</small><input name="descricao" placeholder="Ex.: padaria" autocomplete="off" list="descricoes"></label>
+      <datalist id="descricoes">${descricoesFrequentes(estado.lancamentos).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
       <label>Data<input name="data" type="date" value="${chave(hoje())}"></label>
 
       <div class="so-futura">
@@ -196,7 +198,21 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     }, 120);
   }
 
-  raiz.addEventListener("input", () => { atualizar(); previa(); guardarRascunho(); });
+  // Categoria automática: escreveu uma descrição que já usou → a categoria da última vez.
+  // Se a pessoa tocar numa categoria, ela manda (o app não troca mais).
+  let categoriaEscolhida = Boolean(ed) || Boolean($('[name="categoria"]:checked', form));
+  form.addEventListener("change", (e) => { if (e.target.name === "categoria" && e.isTrusted) categoriaEscolhida = true; });
+  function sugerir(e) {
+    if (e.target.name !== "descricao" || categoriaEscolhida) return;
+    const cat = sugerirCategoria(estado.lancamentos, e.target.value);
+    const el = cat && form.querySelector(`[name="categoria"][value="${CSS.escape(cat)}"]`);
+    if (!el || el.checked) return;
+    el.checked = true;
+    el.closest("label").classList.add("sugerida");
+    setTimeout(() => el.closest("label").classList.remove("sugerida"), 700);
+  }
+
+  raiz.addEventListener("input", (e) => { sugerir(e); atualizar(); previa(); guardarRascunho(); });
   raiz.addEventListener("change", () => { atualizar(); previa(); guardarRascunho(); });
   atualizar();
   previa();
@@ -240,7 +256,13 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     if (tipo === "gasto") novo.ultimaForma = { forma, cartaoId: cartaoId ?? ultima.cartaoId };
     salvarEstado(novo);
     limparRascunho();
-    avisar(tipo === "entrada" ? `Entrada de ${reais(valor)} lançada ✓` : `${reais(valor)} lançado ✓`);
+    // Esse gasto fez a categoria chegar perto do limite (ou passar)? Avisa junto.
+    const anoMes = data.slice(0, 7);
+    const eraAviso = new Set(avisosDeLimite({ config, estado, anoMes }).map((a) => `${a.categoria}${a.passou}`));
+    const limite = avisosDeLimite({ config, estado: novo, anoMes })
+      .find((a) => a.categoria === dados.categoria && !eraAviso.has(`${a.categoria}${a.passou}`));
+    const extra = !limite ? "" : limite.passou ? ` · ${limite.categoria} passou do limite` : ` · ${limite.categoria} em ${Math.round(limite.uso * 100)}% do limite`;
+    avisar(tipo === "entrada" ? `Entrada de ${reais(valor)} lançada ✓` : `${reais(valor)} lançado ✓${extra}`);
     irPara("inicio");
   });
 }

@@ -18,6 +18,9 @@ import { preencherIcones } from "./icones.js";
 import { ligarMovimento } from "./movimento.js";
 
 let raiz = document.getElementById("app");
+// Ordem das telas: ir para uma "à direita" desliza da direita, e vice-versa.
+const ORDEM = ["inicio", "contas", "faturas", "lancar", "entrada", "gastos", "futuro", "config"];
+let telaAntes = null;
 preencherIcones(document.getElementById("abas"));
 
 function irPara(tela) {
@@ -50,6 +53,11 @@ function desenhar() {
   // "#config/cartoes" é a aba Ajustes (config) aberta num assunto.
   const tela = !config ? "assistente" : location.hash.slice(1).split("/")[0] || "inicio";
   document.body.dataset.tela = tela;
+  if (telaAntes && telaAntes !== tela) {
+    novo.style.setProperty("--de", `${Math.sign(ORDEM.indexOf(tela) - ORDEM.indexOf(telaAntes)) * 24}px`);
+    novo.classList.add("troca");
+  }
+  telaAntes = tela;
   // Abas: aparecem nas telas principais e marcam a aba aberta.
   const abas = document.getElementById("abas");
   abas.hidden = ["assistente", "lancar", "entrada"].includes(tela);

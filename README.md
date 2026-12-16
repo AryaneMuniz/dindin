@@ -44,6 +44,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 | `js/resumo.js` | resumo do mês e do ano: entrou, gastou, guardou, economia % |
 | `js/icones.js` | os ícones de linha (SVG) usados no lugar de emojis |
 | `js/assinaturas.js` | assinaturas no cartão: viram gasto sozinhas no dia da cobrança e já contam nas faturas futuras |
+| `js/sugestao.js` | o app aprende com o que você lança: categoria automática pela descrição, autocompletar e avisos de limite |
 | `js/movimento.js` | o que faz o app reagir: números que contam até o valor novo, barras que enchem e o "ir para" que abre outra tela já no lugar certo |
 | `js/calendario.js` | gera o arquivo de lembretes (.ics) com os vencimentos para o calendário do celular |
 | `js/rapido.js` | atalhos de gasto rápido (os gastos que mais se repetem) |

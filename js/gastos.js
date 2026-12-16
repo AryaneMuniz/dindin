@@ -8,7 +8,7 @@ import { removerLancamento } from "./lancamentos.js";
 import { hoje, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, diaCurto } from "./ui.js";
-import { numero, barra } from "./movimento.js";
+import { numero, barra, pegarFoco, destacar } from "./movimento.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const diaSemana = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" });
@@ -25,6 +25,8 @@ const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 export function mostrarGastos(raiz, irPara) {
   const { config, estado } = carregar();
   const h = hoje();
+  const foco = pegarFoco("categoria");
+  if (foco) editandoLimite = foco.cat;
   mesVisto ??= `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
   const [ano, mes] = mesVisto.split("-").map(Number);
   const cartoes = new Map((config.cartoes ?? []).map((c) => [c.id, c.nome]));
@@ -135,6 +137,8 @@ export function mostrarGastos(raiz, irPara) {
       <h2 class="dia">${diaSemana.format(lerChave(data))}</h2>
       <ul class="lancamentos">${itens.map((l) => itemHtml(l, cartoes)).join("")}</ul>
     </section>`).join("")}`;
+
+  if (foco) destacar($(".categoria.ativa", raiz));
 
   // Busca: refaz a tela a cada letra e devolve o cursor para o campo.
   raiz.oninput = (e) => {

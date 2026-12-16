@@ -40,6 +40,7 @@ function objetivosHtml(config, estado, h) {
 const dataLonga = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 let mesAberto = null; // "2027-3"
 let pontoVisto = null; // mês tocado no gráfico
+let abrindo = false;   // o mês acabou de ser aberto (abre com movimento)
 
 export function mostrarFuturo(raiz) {
   const { config, estado } = carregar();
@@ -47,6 +48,8 @@ export function mostrarFuturo(raiz) {
   // Veio do "dia mais apertado": abre o mês desse dia.
   const foco = pegarFoco("dia");
   if (foco) { const d = lerChave(foco.data); mesAberto = `${d.getFullYear()}-${d.getMonth() + 1}`; }
+  const abrindoAgora = abrindo || Boolean(foco);
+  abrindo = false;
   const media = mediaDiaria({ estado, hoje: h });
   // Gasto do dia a dia na projeção: o que a pessoa escolheu; senão a média (com 7+ dias
   // de uso). Sem nenhum dos dois fica 0 — mas ESCRITO no cartão, para o número grande
@@ -109,7 +112,7 @@ export function mostrarFuturo(raiz) {
 
   function mesHtml(m) {
     return `
-          <div class="detalhe">
+          <div class="detalhe${abrindoAgora ? " abrindo" : ""}">
             <div class="linha-bloco"><span>Começa com</span><strong class="${cor(m.saldoInicio)}">${reais(m.saldoInicio)}</strong></div>
             <div class="linha-bloco"><span>Entradas</span><strong class="positivo">+ ${reais(m.entradas)}</strong></div>
             <div class="linha-bloco"><span>Saídas</span><strong>− ${reais(m.saidas)}</strong></div>
@@ -155,7 +158,7 @@ export function mostrarFuturo(raiz) {
       return;
     }
     const mes = e.target.closest("[data-mes]")?.dataset.mes;
-    if (mes) { mesAberto = mesAberto === mes ? null : mes; return mostrarFuturo(raiz); }
+    if (mes) { mesAberto = mesAberto === mes ? null : mes; abrindo = Boolean(mesAberto); return mostrarFuturo(raiz); }
     const m = e.target.closest("[data-media]")?.dataset.media;
     if (m) salvarDiario(Number(m));
   };

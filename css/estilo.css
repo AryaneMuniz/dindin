@@ -589,3 +589,22 @@ tr[data-tipo] { cursor: pointer; }
   .destaque, .recem, .previa { animation: none; }
   [data-barra] { transition: none; }
 }
+
+/* ---------- Tudo reage (leva B) ---------- */
+#app.troca { animation: troca .26s cubic-bezier(.2, .8, .2, 1); }
+@keyframes troca { from { opacity: 0; transform: translateX(var(--de, 0)); } to { opacity: 1; transform: none; } }
+.detalhe.abrindo { animation: entra .28s ease; }
+details.linha[open] > .campos { animation: entra .22s ease; }
+.toast { animation: sobe .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sobe { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.chips label.sugerida span { animation: pulso .7s ease; }
+@keyframes pulso { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.selo.ultima { font-size: .7rem; padding: 1px 6px; margin-left: 4px; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; }
+.lembrete.limites { background: var(--superficie); border-color: var(--alerta); }
+.lembrete.limites .aviso-linha { width: 100%; display: flex; justify-content: space-between; gap: 8px; }
+.lembrete.limites .aviso-linha > span { flex: 0 1 auto; }
+.lembrete.limites .aviso-linha > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.toast { max-width: calc(100% - 32px); width: max-content; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  #app.troca, .detalhe.abrindo, details.linha[open] > .campos, .toast, .chips label.sugerida span { animation: none; }
+}

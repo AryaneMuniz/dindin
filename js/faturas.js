@@ -19,12 +19,15 @@ let abertas = new Set();  // faturas expandidas (cartao:venc)
 let perguntando = null;   // fatura que está perguntando "tirar do saldo?"
 let verPagas = false;
 let novaAberta = false;   // formulário "+ parcela de compra antiga"
+let abrindo = null;       // a que acabou de ser aberta (abre com movimento)
 
 export function mostrarFaturas(raiz) {
   const { config, estado } = carregar();
   const h = hoje();
   const foco = pegarFoco("fatura"); // veio de outra tela: abre essa fatura
   if (foco) abertas.add(foco.k);
+  const abrindoAgora = abrindo ?? foco?.k;
+  abrindo = null;
   const todas = listarFaturas({ config, estado, hoje: h });
   const mesAtual = chave(h).slice(0, 7);
   // Meses antigos com tudo pago ficam escondidos atrás de "ver faturas pagas".
@@ -92,9 +95,9 @@ export function mostrarFaturas(raiz) {
   function detalheHtml(f, k) {
     const paga = f.situacao === "paga";
     return `
-        <div class="detalhe">
+        <div class="detalhe${k === abrindoAgora ? " abrindo" : ""}">
           ${f.compras.length ? `<ul class="lancamentos">${f.compras.map((c) => `
-            <li><button type="button" class="nome editar" data-editar="${esc(c.id)}">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}</small></button>
+            <li><button type="button" class="nome editar" data-editar="${esc(c.id)}">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}${c.de > 1 && c.parcela === c.de ? ' <span class="selo ultima">última</span>' : ""}</small></button>
               <strong>${reais(c.valor)}</strong></li>`).join("")}</ul>`
             : ""}
           ${f.anterior ? `<div class="linha-bloco"><span>Compras antigas</span><strong>${reais(f.anterior)}</strong></div>` : ""}
@@ -132,7 +135,8 @@ export function mostrarFaturas(raiz) {
     if (el('[data-acao="ver-pagas"]')) { verPagas = !verPagas; return mostrarFaturas(raiz); }
     if ((b = el("[data-abrir]"))) {
       const k = b.dataset.abrir;
-      abertas.has(k) ? abertas.delete(k) : abertas.add(k);
+      if (abertas.has(k)) abertas.delete(k);
+      else { abertas.add(k); abrindo = k; }
       return mostrarFaturas(raiz);
     }
     if ((b = el("[data-paguei]"))) { perguntando = b.dataset.paguei; return mostrarFaturas(raiz); }

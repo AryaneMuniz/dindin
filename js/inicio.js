@@ -16,6 +16,7 @@ import { perguntaHtml, responder } from "./pagar.js";
 import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
 import { numero, barra, focar } from "./movimento.js";
+import { avisosDeLimite } from "./sugestao.js";
 
 let pagandoAviso = null; // id da conta do aviso que está perguntando "paguei"
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
@@ -112,6 +113,7 @@ export function mostrarInicio(raiz, irPara) {
     (c.atrasado || [chave(dataHoje), amanha].includes(chave(c.original ?? c.data))));
   const quando = (c) => c.atrasado ? "Atrasada" : chave(c.original ?? c.data) === amanha ? "Amanhã" : "Hoje";
   const lembrarBackup = precisaBackup(estado, dataHoje);
+  const limites = avisosDeLimite({ config, estado, anoMes: chave(dataHoje).slice(0, 7) });
   const oculto = document.body.hasAttribute("data-ocultar");
 
   /** A conta do número grande: tudo que entra e sai até o dia mais apertado. */
@@ -184,6 +186,15 @@ export function mostrarInicio(raiz, irPara) {
           ${pagandoAviso === c.id ? perguntaHtml(c, i) : ""}
         </li>`).join("")}</ul>
       ${lembrar.length > 3 ? `<button type="button" class="link pequeno" data-nav="pagar">+ ${lembrar.length - 3} · ver todas</button>` : ""}
+    </section>` : ""}
+
+    ${limites.length ? `
+    <section class="lembrete limites">
+      <ul class="avisos">${limites.map((a) => `
+        <li><button type="button" class="ir aviso-linha" data-ir-cat="${esc(a.categoria)}">
+          <span>${icone("alerta")} ${esc(a.categoria)}</span>
+          <span class="${a.passou ? "negativo" : ""}">${a.passou ? `passou ${reais(a.gasto - a.limite)}` : `${Math.round(a.uso * 100)}% do limite`}</span>
+        </button></li>`).join("")}</ul>
     </section>` : ""}
 
     ${lembrarBackup ? `
@@ -276,6 +287,7 @@ export function mostrarInicio(raiz, irPara) {
     if ((el = alvo("[data-ir]"))) return irParaItem(lembrar[Number(el.dataset.ir)]);
     if ((el = alvo("[data-ev]"))) return irParaItem(r.eventos[Number(el.dataset.ev)]);
     if (alvo("[data-ir-dia]")) { focar({ tipo: "dia", data: chave(r.ate) }); return irPara("futuro"); }
+    if ((el = alvo("[data-ir-cat]"))) { focar({ tipo: "categoria", cat: el.dataset.irCat }); return irPara("gastos"); }
     if ((el = alvo("[data-paguei]"))) { pagandoAviso = lembrar[Number(el.dataset.paguei)].id; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-pagar]"))) {
       pagandoAviso = null;
