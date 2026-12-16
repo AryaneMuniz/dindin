@@ -701,3 +701,7 @@ button.mini-item > span::after { content: " ›"; color: var(--ok); }
 /* listas: um respiro igual em todo canto */
 .lancamentos li, .compromissos label { min-height: 48px; }
 .atencao .aviso-linha > span:not(.nome) { flex: none; white-space: nowrap; font-weight: 700; }
+
+/* Já comprometido: lista simples mês · valor (sem barrinhas) */
+.comprometido li { grid-template-columns: 1fr auto; padding: 4px 0; }
+.comprometido li + li { border-top: 1px solid var(--borda); padding-top: 8px; }

@@ -10,7 +10,7 @@ import { definirAnterior, somarAnterior, marcarPago, desmarcarPago } from "./aco
 import { hoje, chave, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { esc, $, opcoes, diaCurto, seletorPagar } from "./ui.js";
-import { numero, barra, pegarFoco, destacar } from "./movimento.js";
+import { numero, pegarFoco, destacar } from "./movimento.js";
 import { editar } from "./lancar.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
@@ -43,7 +43,7 @@ export function mostrarFaturas(raiz) {
   const aPagar = todas.filter((f) => f.situacao !== "paga").reduce((s, f) => s + f.total, 0);
   const temCartao = (config.cartoes ?? []).length > 0;
   const preso = comprometido({ config, estado, hoje: h });
-  const maiorPreso = Math.max(1, ...preso.map((p) => p.valor));
+  const totalPreso = preso.reduce((s, p) => s + p.valor, 0);
   const mesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit" });
 
   raiz.innerHTML = `
@@ -54,12 +54,11 @@ export function mostrarFaturas(raiz) {
 
     ${preso.length ? `
     <section class="bloco">
-      <h2>Já comprometido</h2>
+      <div class="linha-topo"><h2>Já comprometido</h2><strong>${reais(totalPreso)}</strong></div>
       <ul class="comprometido">${preso.slice(0, 6).map((p) => {
         const [a, mm] = p.anoMes.split("-").map(Number);
         return `
         <li><span>${mesCurto.format(new Date(a, mm - 1, 1)).replace(". de ", "/").replace(" de ", "/")}</span>
-          <div class="progresso">${barra(`preso:${p.anoMes}`, (p.valor / maiorPreso) * 100)}</div>
           <strong>${reais(p.valor)}</strong></li>`;
       }).join("")}</ul>
       ${preso.length > 6 ? `<p class="pequeno apagado">e mais ${preso.length - 6} ${preso.length - 6 === 1 ? "mês" : "meses"}, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</p>` : ""}
