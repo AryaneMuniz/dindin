@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <!-- Faz a página usar a largura real do celular (sem isso ela aparece "miniatura") -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Cor da barra do navegador no celular -->
+  <meta name="theme-color" content="#14161c">
+  <title>dindin</title>
+  <link rel="stylesheet" href="css/estilo.css">
+  <!-- type="module" permite usar import/export entre os arquivos .js -->
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p id="saudacao" class="saudacao">Oi!</p>
+      <h1 id="hoje" class="hoje">…</h1>
+    </header>
+
+    <section id="cartao" class="cartao" data-estado="ok" aria-live="polite">
+      <p id="rotulo" class="rotulo">Você pode gastar hoje</p>
+      <p id="valor" class="valor">R$ —</p>
+      <p id="proximo" class="proximo">…</p>
+    </section>
+
+    <section class="detalhes">
+      <div><span>Livre até o pagamento</span><strong id="livre">—</strong></div>
+      <div><span>Valor por dia</span><strong id="pordia">—</strong></div>
+      <div><span>Já gastei hoje</span><strong id="gastohoje">—</strong></div>
+    </section>
+
+    <p id="periodo" class="periodo"></p>
+    <p class="aviso">Etapa 1 · valores de teste</p>
+  </main>
+</body>
+</html>

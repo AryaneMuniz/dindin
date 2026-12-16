@@ -1,0 +1,75 @@
+/* estilo.css — pensado primeiro para o celular ("mobile first"). */
+
+/* Variáveis: mudou aqui, muda no app inteiro. */
+:root {
+  --fundo: #14161c;
+  --superficie: #1e2129;
+  --texto: #f3f1ec;
+  --apagado: #9a9ca5;
+  --ok: #7fd8a6;
+  --alerta: #f2b86b;
+  --perigo: #ff7a7a;
+  --raio: 20px;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  min-height: 100dvh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* respeita o "entalhe" e a barra de gestos do celular */
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+}
+
+main {
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.saudacao { color: var(--apagado); font-size: 1rem; }
+.hoje { font-size: 1.6rem; font-weight: 700; text-transform: capitalize; }
+
+.cartao {
+  background: var(--superficie);
+  border-radius: var(--raio);
+  padding: 28px 24px;
+  border-top: 4px solid var(--ok);
+}
+.cartao[data-estado="estourou"] { border-top-color: var(--alerta); }
+.cartao[data-estado="vermelho"] { border-top-color: var(--perigo); }
+
+.rotulo { color: var(--apagado); }
+.valor {
+  font-size: clamp(2.6rem, 13vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 6px 0 10px;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+.cartao[data-estado="estourou"] .valor { color: var(--alerta); }
+.cartao[data-estado="vermelho"] .valor { color: var(--perigo); }
+.proximo { color: var(--apagado); font-size: 0.95rem; }
+
+.detalhes {
+  background: var(--superficie);
+  border-radius: var(--raio);
+  padding: 8px 20px;
+}
+.detalhes div {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #2c303a;
+}
+.detalhes div:last-child { border-bottom: none; }
+.detalhes span { color: var(--apagado); }
+.detalhes strong { font-variant-numeric: tabular-nums; }
+
+.periodo, .aviso { color: var(--apagado); font-size: 0.85rem; text-align: center; }
+.aviso { opacity: 0.6; }

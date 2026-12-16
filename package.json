@@ -1,0 +1,9 @@
+{
+  "name": "dindin",
+  "private": true,
+  "description": "App de finanças pessoais: quanto você pode gastar hoje.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
