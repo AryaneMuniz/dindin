@@ -5,6 +5,7 @@ import { carregar, salvarEstado, salvarConfig } from "./armazenamento.js";
 import { adicionarLancamento, editarLancamento, gastoDoDia } from "./lancamentos.js";
 import { podeGastar } from "./projecao.js";
 import { sugerirCategoria, descricoesFrequentes, avisosDeLimite } from "./sugestao.js";
+import { anotarDivida } from "./devem.js";
 import { vencimentoDaCompra, dividirParcelas } from "./cartoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { paraCentavos, reais } from "./dinheiro.js";
@@ -20,6 +21,9 @@ const limparRascunho = () => localStorage.removeItem(CHAVE_RASCUNHO);
 // Editar: a tela de lista chama editar(id, "gastos") e abre o #lancar já preenchido.
 let editando = null; // { id, voltar }
 export function editar(id, voltar = "inicio") { editando = { id, voltar }; }
+// Preencher: outra tela (o conferir extrato) abre o #lancar já com valor, data e descrição.
+let preenchido = null; // { tipo, valor, data, descricao }
+export function preencher(dados) { preenchido = dados; }
 
 export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = {}) {
   const { config, estado } = carregar();
@@ -27,6 +31,9 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   const voltarPara = editando?.voltar ?? "inicio";
   editando = null;
   if (ed) tipoInicial = ed.tipo;
+  const pre = ed ? null : preenchido;
+  preenchido = null;
+  if (pre) tipoInicial = pre.tipo;
   const cartoes = config.cartoes ?? [];
   // Categorias que mais usa (últimos 60 dias) primeiro; o resto na ordem dos Ajustes.
   const uso = new Map();
@@ -68,6 +75,14 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
         <p class="pequeno info-fatura"></p>
       </div>
 
+      ${ed ? "" : `
+      <label class="check so-gasto"><input name="dividir" type="checkbox"> Alguém vai me pagar uma parte</label>
+      <div class="so-dividir">
+        <label>Quem<input name="pessoa" list="pessoas" autocomplete="off" placeholder="Ex.: Ana"></label>
+        <label>Quanto vai te pagar<input name="parte" inputmode="decimal" placeholder="0,00"></label>
+        <datalist id="pessoas">${[...new Set((estado.devem ?? []).map((d) => d.pessoa))].map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
+      </div>`}
+
       <label>Descrição <small>(opcional)</small><input name="descricao" placeholder="Ex.: padaria" autocomplete="off" list="descricoes"></label>
       <datalist id="descricoes">${descricoesFrequentes(estado.lancamentos).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
       <label>Data<input name="data" type="date" value="${chave(hoje())}"></label>
@@ -99,7 +114,12 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     $('[name="data"]', form).value = ed.data;
     $('[name="data"]', form).max = chave(hoje()); // editar não vira entrada programada
   }
-  const rascunho = ed ? null : lerRascunho();
+  const rascunho = ed || pre ? null : lerRascunho();
+  if (pre) {
+    valorCampo.value = (pre.valor / 100).toFixed(2).replace(".", ",");
+    $('[name="descricao"]', form).value = pre.descricao ?? "";
+    $('[name="data"]', form).value = pre.data;
+  }
   if (rascunho) {
     for (const [nome, v] of Object.entries(rascunho)) {
       for (const el of raiz.querySelectorAll(`[name="${nome}"]`)) {
@@ -129,6 +149,7 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     form.dataset.tipo = tipo;
     form.dataset.forma = tipo === "gasto" ? forma : "";
     form.dataset.futura = tipo === "entrada" && $('[name="data"]', form).value > chave(hoje()) ? "sim" : "";
+    form.dataset.dividir = tipo === "gasto" && $('[name="dividir"]', form)?.checked ? "sim" : "";
     const info = $(".info-fatura", form);
     if (tipo !== "gasto" || forma !== "credito") return;
     const cartao = cartoes.find((c) => c.id === $('[name="cartaoId"]:checked, [name="cartaoId"][type="hidden"]', form)?.value);
@@ -213,7 +234,14 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
   }
 
   raiz.addEventListener("input", (e) => { sugerir(e); atualizar(); previa(); guardarRascunho(); });
-  raiz.addEventListener("change", () => { atualizar(); previa(); guardarRascunho(); });
+  raiz.addEventListener("change", (e) => {
+    // Marcou "dividir": já sugere metade.
+    if (e.target.name === "dividir" && e.target.checked && !$('[name="parte"]', form).value) {
+      const v = paraCentavos(valorCampo.value);
+      if (v) $('[name="parte"]', form).value = (Math.round(v / 2) / 100).toFixed(2).replace(".", ",");
+    }
+    atualizar(); previa(); guardarRascunho();
+  });
   atualizar();
   previa();
 
@@ -230,6 +258,11 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
     if (!data) { erro.textContent = "Escolha a data."; erro.hidden = false; return; }
 
     const tipo = form.dataset.tipo;
+    const divide = form.dataset.dividir === "sim" && !ed;
+    const pessoa = divide ? $('[name="pessoa"]', form).value.trim() : "";
+    const parte = divide ? paraCentavos($('[name="parte"]', form).value) : null;
+    if (divide && !pessoa) { erro.textContent = "Diga quem vai te pagar."; erro.hidden = false; return; }
+    if (divide && !(parte > 0)) { erro.textContent = "Diga quanto vai te pagar."; erro.hidden = false; return; }
 
     // Entrada com data no futuro → entrada programada (fica na configuração, não mexe no saldo).
     if (form.dataset.futura === "sim" && !ed) {
@@ -252,7 +285,9 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       if (voltarPara === "inicio") avisar("Alterado ✓"); // o aviso só aparece na tela Hoje
       return irPara(voltarPara);
     }
-    const novo = adicionarLancamento({ config, estado, dados });
+    let novo = adicionarLancamento({ config, estado, dados });
+    if (divide) novo = anotarDivida({ estado: novo, divida: { id: novoId(), pessoa, valor: parte,
+      descricao: dados.descricao || dados.categoria, data, lancamentoId: dados.id } });
     if (tipo === "gasto") novo.ultimaForma = { forma, cartaoId: cartaoId ?? ultima.cartaoId };
     salvarEstado(novo);
     limparRascunho();

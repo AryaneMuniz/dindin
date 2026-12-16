@@ -5,6 +5,33 @@
 // comprou) e o dinheiro sai depois, quando a fatura é paga (em "faturas").
 
 import { faturaAtual } from "./cartoes.js";
+import { chave, somarDias } from "./datas.js";
+import { gastoDoDia } from "./lancamentos.js";
+
+/**
+ * Sequência: quantos dias seguidos (até ontem) o gasto do dia ficou dentro do
+ * combinado daquele dia. O combinado é anotado na 1ª vez que o app abre no dia
+ * (estado.combinado["2026-12-16"] = porDia), então a conta começa a partir daí.
+ */
+export function sequencia({ config, estado, hoje }) {
+  const comb = estado.combinado ?? {};
+  let n = 0;
+  for (let d = somarDias(hoje, -1); chave(d) in comb; d = somarDias(d, -1)) {
+    if (gastoDoDia({ config, estado, hoje: d }) > comb[chave(d)]) break;
+    n++;
+  }
+  return n;
+}
+
+/** Anota o combinado de hoje (uma vez por dia); guarda só os últimos 90 dias. */
+export function anotarCombinado(estado, hoje, porDia) {
+  const k = chave(hoje);
+  if (estado.combinado?.[k] != null) return estado;
+  const desde = chave(somarDias(hoje, -90));
+  const combinado = Object.fromEntries(Object.entries(estado.combinado ?? {}).filter(([d]) => d >= desde));
+  combinado[k] = porDia;
+  return { ...estado, combinado };
+}
 
 /**
  * O que já está preso nas faturas dos próximos meses (parcelas e compras antigas),

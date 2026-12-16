@@ -618,3 +618,9 @@ details.linha[open] > .campos { animation: entra .22s ease; }
 .comprometido li { display: grid; grid-template-columns: 4.5em 1fr auto; align-items: center; gap: 10px; }
 .comprometido .progresso { margin: 0; }
 .comprometido span { color: var(--apagado); }
+
+/* ---------- Leva D ---------- */
+.lancar:not([data-dividir="sim"]) .so-dividir { display: none; }
+.so-dividir { display: flex; flex-direction: column; gap: 10px; }
+.sequencia { margin: 8px 0 0; font-size: .9rem; color: var(--ok); display: inline-flex; align-items: center; gap: 6px; }
+.resultado-extrato { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }

@@ -53,6 +53,10 @@ export function removerLancamento({ estado, id }) {
   }
   // Era uma entrada programada já recebida: ela volta a ficar "a receber".
   if (l.origem && est.recebidos) delete est.recebidos[l.origem];
+  if (l.origem?.startsWith("deve:") && est.devem) {
+    const id = l.origem.slice(5);
+    est.devem = est.devem.map((x) => { if (x.id !== id) return x; const { recebidoEm, recebido, ...resto } = x; return resto; });
+  }
   est.lancamentos = est.lancamentos.filter((x) => x.id !== id);
   return est;
 }

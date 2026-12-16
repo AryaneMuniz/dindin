@@ -2,7 +2,7 @@
 // Tela enxuta: o número grande, uma linha embaixo e a conta escondida em "ver a conta".
 
 import { carregar, salvarConfig, salvarEstado } from "./armazenamento.js";
-import { hoje, chave, pagamentoAtual, pagamentosEntre, somarDias } from "./datas.js";
+import { hoje, chave, lerChave, pagamentoAtual, pagamentosEntre, somarDias } from "./datas.js";
 import { podeGastar, itensAPagar } from "./projecao.js";
 import { atalhos } from "./rapido.js";
 import { precisaBackup, baixarBackup } from "./armazenamento.js";
@@ -17,6 +17,8 @@ import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
 import { numero, barra, focar } from "./movimento.js";
 import { avisosDeLimite } from "./sugestao.js";
+import { emAberto, receberDivida, apagarDivida } from "./devem.js";
+import { sequencia, anotarCombinado } from "./resumo.js";
 
 let pagandoAviso = null; // id da conta do aviso que está perguntando "paguei"
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
@@ -44,6 +46,14 @@ export function mostrarInicio(raiz, irPara) {
     return;
   }
   const proximo = r.proximo;
+  // Anota o combinado de hoje (1ª vez que abre no dia) e conta a sequência até ontem.
+  if (!r.noVermelho) {
+    const anotado = anotarCombinado(estado, dataHoje, r.porDia);
+    if (anotado !== estado) { estado = anotado; salvarEstado(estado); }
+  }
+  const seguidos = sequencia({ config, estado, hoje: dataHoje });
+  const devendo = emAberto(estado).flatMap((g) => g.itens);
+  const totalDevem = devendo.reduce((s, d) => s + d.valor, 0);
   // Resumo do que falta pagar (a lista completa fica na aba Contas).
   const aPagar = itensAPagar({ config, estado, hoje: dataHoje, ate: r.horizonte }).filter((c) => !c.pago);
   const aReceber = entradasAReceber({ config, estado, hoje: dataHoje, proximo });
@@ -166,6 +176,7 @@ export function mostrarInicio(raiz, irPara) {
         <p class="proximo">${linha}</p>
         <button type="button" class="link pequeno" data-acao="conta" aria-expanded="${verConta}">${verConta ? "fechar" : "ver a conta"}</button>
       </div>
+      ${seguidos >= 2 ? `<p class="sequencia">${icone("chama")} ${seguidos} dias dentro do combinado</p>` : ""}
       ${verConta ? contaHtml() : ""}
     </section>
 
@@ -221,6 +232,18 @@ export function mostrarInicio(raiz, irPara) {
     <section class="bloco">
       <h2>Hoje</h2>
       <ul class="lancamentos">${deHoje.map((l) => itemHtml(l, nomesCartoes)).join("")}</ul>
+    </section>` : ""}
+
+    ${devendo.length ? `
+    <section class="bloco">
+      <div class="linha-topo"><h2>Me devem</h2><strong>${numero("devem", totalDevem)}</strong></div>
+      <ul class="lancamentos">${devendo.map((d) => `
+        <li class="entrada">
+          <span class="nome">${esc(d.pessoa)}<small>${esc(d.descricao)} · ${diaCurto.format(lerChave(d.data))}</small></span>
+          <strong>${reais(d.valor)}</strong>
+          <button type="button" class="paguei" data-recebi-divida="${esc(d.id)}">recebi</button>
+          <button type="button" class="apagar" data-apagar-divida="${esc(d.id)}" aria-label="Apagar">×</button>
+        </li>`).join("")}</ul>
     </section>` : ""}
 
     ${futuras.length ? `
@@ -321,6 +344,14 @@ export function mostrarInicio(raiz, irPara) {
     if (alvo('[data-acao="conta"]')) { verConta = !verConta; return mostrarInicio(raiz, irPara); }
     if ((el = alvo("[data-apagar]"))) {
       return doisToques(el, () => salvarEAtualizar({ estado: removerLancamento({ estado, id: el.dataset.apagar }) }));
+    }
+    if ((el = alvo("[data-recebi-divida]"))) {
+      const d = devendo.find((x) => x.id === el.dataset.recebiDivida);
+      avisar(`${d.pessoa} pagou ${reais(d.valor)} ✓`);
+      return salvarEAtualizar({ estado: receberDivida({ estado, id: d.id, hoje: dataHoje, novoId }) });
+    }
+    if ((el = alvo("[data-apagar-divida]"))) {
+      return doisToques(el, () => salvarEAtualizar({ estado: apagarDivida({ estado, id: el.dataset.apagarDivida }) }));
     }
     if ((el = alvo("[data-apagar-prog]"))) {
       return doisToques(el, () => {

@@ -11,6 +11,8 @@ import { chaveRecebimento, marcarPago } from "./acoes.js";
 import { itensAPagar } from "./projecao.js";
 import { esc, $, $$, diaCurto } from "./ui.js";
 import { travaLigada, ligarTrava, desligarTrava, temBiometria } from "./trava.js";
+import { lerExtrato, conferir, desdeQueUsa } from "./extrato.js";
+import { preencher } from "./lancar.js";
 
 // Na configuração inicial só o essencial; o resto fica em Ajustes.
 const PASSOS = SECOES.filter((s) => !s.soAjustes);
@@ -166,6 +168,7 @@ const GRUPOS = [
     ["saldo", "banco", "Saldo"],
     ["metas", "alvo", "Guardar e investir"],
     ["objetivos", "bandeira", "Objetivos"],
+    ["extrato", "lupa", "Conferir extrato"],
   ] },
   { titulo: "Contas e cartões", itens: [
     ["cartoes", "cartao", "Cartões"],
@@ -198,6 +201,7 @@ function resumo(id, config, estado) {
     categorias: `${(config.categorias ?? CATEGORIAS_PADRAO).length}`,
     backup: estado.ultimoBackup ? `último ${curta(estado.ultimoBackup)}` : "nunca feito",
     trava: travaLigada() ? "ligado" : "desligado",
+    extrato: "",
   }[id];
 }
 
@@ -205,6 +209,7 @@ export function mostrarConfiguracoes(raiz, aoSair) {
   const aberta = location.hash.split("/")[1];
   if (aberta === "backup") return telaBackup(raiz);
   if (aberta === "trava") return telaTrava(raiz);
+  if (aberta === "extrato") return telaExtrato(raiz);
   const secao = SECOES.find((s) => s.id === aberta);
   if (secao) return telaSecao(raiz, secao);
   telaMenu(raiz);
@@ -282,6 +287,49 @@ function telaSecao(raiz, s) {
     gravar(rascunho, { primeiraVez: false });
     salvoAgora = "Salvo ✓";
     location.hash = "#config";
+  };
+}
+
+/** Arquivo do banco: tenta UTF-8; se não for, lê como Windows-1252 (comum em banco BR). */
+async function lerTexto(arquivo) {
+  const bytes = await arquivo.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder("windows-1252").decode(bytes); }
+}
+
+function telaExtrato(raiz) {
+  const { estado } = carregar();
+  raiz.innerHTML = `
+    ${cabecalho("Conferir extrato")}
+    <section class="secao">
+      <p class="ajuda">Exporte o extrato da conta no app do banco (arquivo <strong>OFX</strong> ou <strong>CSV</strong>) e escolha aqui.
+        Aparece o que saiu ou entrou e ainda não está no dindin. O arquivo é lido só neste celular.</p>
+      <label class="botao secundario">Escolher arquivo<input type="file" accept=".ofx,.csv,.txt,text/csv" data-extrato hidden></label>
+      <div class="resultado-extrato"></div>
+    </section>`;
+  let faltam = [];
+  const caixa = $(".resultado-extrato", raiz);
+  raiz.onchange = async (e) => {
+    const arquivo = e.target.files?.[0];
+    if (!("extrato" in e.target.dataset) || !arquivo) return;
+    const todas = desdeQueUsa(lerExtrato(await lerTexto(arquivo), arquivo.name), estado);
+    if (!todas.length) { caixa.innerHTML = '<p class="erro">Não achei movimentos nesse arquivo (ou são de antes de você usar o app).</p>'; return; }
+    faltam = conferir({ estado, transacoes: todas });
+    caixa.innerHTML = !faltam.length ? `<p class="positivo">Tudo certo: os ${todas.length} movimentos do extrato estão no app ✓</p>` : `
+      <p class="pequeno apagado">${faltam.length} de ${todas.length} movimentos não estão no app:</p>
+      <ul class="lancamentos">${faltam.map((t, i) => `
+        <li class="${t.valor > 0 ? "entrada" : "gasto"}">
+          <span class="nome">${esc(t.descricao || (t.valor > 0 ? "Entrada" : "Saída"))}<small>${curta(t.data)}</small></span>
+          <strong>${t.valor > 0 ? "+ " : ""}${reais(Math.abs(t.valor))}</strong>
+          <button type="button" class="paguei" data-lancar-extrato="${i}">lançar</button>
+        </li>`).join("")}</ul>`;
+  };
+  raiz.onclick = (e) => {
+    const b = e.target.closest("[data-lancar-extrato]");
+    if (!b) return;
+    const t = faltam[Number(b.dataset.lancarExtrato)];
+    preencher({ tipo: t.valor > 0 ? "entrada" : "gasto", valor: Math.abs(t.valor), data: t.data, descricao: t.descricao });
+    location.hash = "#lancar";
   };
 }
 
