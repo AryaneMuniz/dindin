@@ -5,9 +5,10 @@ import { carregar, salvarEstado } from "./armazenamento.js";
 import { hoje } from "./datas.js";
 import { podeGastar, itensAPagar, agruparPorPagamento } from "./projecao.js";
 import { gastoDoDia } from "./lancamentos.js";
-import { marcarPago, desmarcarPago } from "./acoes.js";
-import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
-import { esc, diaCurto } from "./ui.js";
+import { desmarcarPago } from "./acoes.js";
+import { reais } from "./dinheiro.js";
+import { esc, diaCurto, seletorPagar } from "./ui.js";
+import { perguntaHtml, responder } from "./pagar.js";
 import { icone } from "./icones.js";
 
 let perguntando = null; // id do item que está perguntando "tirar do saldo?"
@@ -17,7 +18,7 @@ export function mostrarContas(raiz) {
   const h = hoje();
   const r = podeGastar({ config, estado, hoje: h, gastoHoje: gastoDoDia({ config, estado, hoje: h }) });
   if (!r) {
-    raiz.innerHTML = '<header class="topo"><h1 class="titulo-tela">Contas</h1></header><p class="apagado">Cadastre os pagamentos em Ajustes.</p>';
+    raiz.innerHTML = `${seletorPagar("contas")}<p class="apagado">Cadastre os pagamentos em Ajustes.</p>`;
     return;
   }
   const itens = itensAPagar({ config, estado, hoje: h, ate: r.horizonte });
@@ -33,21 +34,12 @@ export function mostrarContas(raiz) {
             <span class="nome"><span>${c.tipo === "fatura" ? icone("cartao") : ""}${esc(c.nome)}</span></span>
             <small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small>
             <strong>${reais(v)}</strong></label>
-          ${perguntando === c.id ? `
-          <div class="pergunta">
-            <label>Valor pago<input name="valorPago" inputmode="decimal" value="${paraCampo(v)}"></label>
-            <p>Tirar do saldo agora?</p>
-            <div class="botoes">
-              <button type="button" class="primario" data-pagar="sim" data-i="${i}">Sim, paguei agora</button>
-              <button type="button" class="secundario" data-pagar="nao" data-i="${i}">Não, já saiu</button>
-            </div>
-            <button type="button" class="link pequeno" data-pagar="cancelar">cancelar</button>
-          </div>` : ""}
+          ${perguntando === c.id ? perguntaHtml(c, i) : ""}
         </li>`;
   };
 
   raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Contas</h1></header>
+    ${seletorPagar("contas")}
 
     <section class="bloco">
       <div class="linha-bloco"><span>Falta pagar até ${diaCurto.format(r.horizonte)}</span><strong>${reais(falta)}</strong></div>
@@ -78,13 +70,9 @@ export function mostrarContas(raiz) {
   raiz.onclick = (e) => {
     const b = e.target.closest("[data-pagar]");
     if (!b) return;
-    const resposta = b.dataset.pagar;
     perguntando = null;
-    if (resposta === "cancelar") return mostrarContas(raiz);
-    // Valor real (conta de luz/água muda todo mês): usa o que a pessoa digitou.
-    const item = itens[Number(b.dataset.i)];
-    const pago = paraCentavos(b.closest(".pergunta").querySelector('[name="valorPago"]').value) ?? (item.total ?? item.valor);
-    gravar(marcarPago({ config, estado, item: { ...item, valor: pago, ...(item.tipo === "fatura" ? { total: pago } : {}) },
-                        hoje: h, descontar: resposta === "sim" }));
+    const novo = responder({ botao: b, itens, config, estado, hoje: h });
+    if (!novo) return mostrarContas(raiz);
+    gravar(novo);
   };
 }

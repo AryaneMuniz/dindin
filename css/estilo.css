@@ -521,3 +521,30 @@ body:is([data-tela="lancar"], [data-tela="entrada"]) .botoes.fixos .primario { f
 .ajuste-recebidos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
 .ajuste-recebidos .check { flex-direction: row; align-items: center; gap: 10px; }
 .ajuste-recebidos .check span { flex: 1; }
+
+/* ---------- Leva 1 (melhorias de 16/12) ---------- */
+/* barra com 5: Hoje · Pagar · + · Gastos · Futuro */
+.abas { grid-template-columns: repeat(5, 1fr); }
+.abas button { font-size: 0.74rem; }
+
+/* topo da aba Pagar: Contas | Faturas */
+.seletor { display: flex; background: var(--superficie); border: 1px solid var(--borda); border-radius: 99px; padding: 4px; gap: 4px; }
+.seletor a { flex: 1; text-align: center; padding: 9px 12px; border-radius: 99px; color: var(--apagado); text-decoration: none; font-weight: 600; }
+.seletor a[aria-current="page"] { background: var(--campo); color: var(--texto); }
+
+/* ícones no topo da tela Hoje (olhinho e Ajustes) */
+.icones-topo { display: flex; gap: 2px; }
+
+/* aviso de contas: cada uma com "paguei" */
+.lembrete .avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.aviso-linha { display: flex; align-items: center; gap: 10px; }
+.aviso-linha > span { flex: 1; min-width: 0; }
+.lembrete .aviso-linha strong { float: none; white-space: nowrap; }
+.paguei { background: none; border: 1px solid currentColor; color: var(--ok); border-radius: 99px; padding: 4px 10px; font-size: 0.8rem; }
+.lembrete .pergunta { margin-top: 8px; }
+.lembrete > .link { align-self: flex-start; }
+
+/* lançar: "R$" fixo na frente do valor */
+.campo-valor { position: relative; display: block; }
+.campo-valor > span { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 1.3rem; font-weight: 700; color: var(--apagado); pointer-events: none; }
+.campo-valor .valor-grande { width: 100%; }

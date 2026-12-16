@@ -28,5 +28,12 @@ export function opcoes(mapa, selecionado) {
     .join("");
 }
 
+/** Topo da aba "Pagar": Contas | Faturas. Lembra a última escolhida. */
+export function seletorPagar(ativa) {
+  localStorage.setItem("dindin.abaPagar", ativa);
+  const item = (id, nome) => `<a href="#${id}"${id === ativa ? ' aria-current="page"' : ""}>${nome}</a>`;
+  return `<header class="topo"><nav class="seletor" aria-label="Pagar">${item("contas", "Contas")}${item("faturas", "Faturas")}</nav></header>`;
+}
+
 export const diaExtenso = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 export const diaCurto = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });

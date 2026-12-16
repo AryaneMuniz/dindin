@@ -11,9 +11,11 @@ import { receber, ajustarSaldo, ajustarComRecebidos, chaveRecebimento } from "./
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
 import { gastoDoDia, removerLancamento, adicionarLancamento } from "./lancamentos.js";
 import { itemHtml } from "./gastos.js";
+import { perguntaHtml, responder } from "./pagar.js";
 import { esc, $, $$, novoId, diaExtenso, diaCurto } from "./ui.js";
 import { icone } from "./icones.js";
 
+let pagandoAviso = null; // id da conta do aviso que está perguntando "paguei"
 let escondidos = new Set(); // "ainda não caiu" — some até a próxima vez que abrir o app
 let aviso = "";             // mensagem rápida ("R$ 30 lançado ✓") para a próxima vez que a tela abrir
 let desfazerId = null;      // lançamento que o "desfazer" do aviso apaga (gasto rápido)
@@ -126,7 +128,10 @@ export function mostrarInicio(raiz, irPara) {
     <header class="topo">
       <div class="linha-topo">
         <p class="saudacao">Oi${config.nome ? `, ${esc(config.nome)}` : ""}! · <span class="data">${diaExtenso.format(dataHoje)}</span></p>
-        <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${icone(oculto ? "olhoFechado" : "olho")}</button>
+        <span class="icones-topo">
+          <button type="button" class="olho" data-acao="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? "Mostrar valores" : "Esconder valores"}">${icone(oculto ? "olhoFechado" : "olho")}</button>
+          <button type="button" class="olho" data-nav="config" aria-label="Ajustes">${icone("ajustes")}</button>
+        </span>
       </div>
     </header>
 
@@ -160,10 +165,18 @@ export function mostrarInicio(raiz, irPara) {
     </div>` : ""}
 
     ${lembrar.length ? `
-    <button type="button" class="lembrete${lembrar.some((c) => c.atrasado) ? " urgente" : ""}" data-nav="contas">
-      ${lembrar.slice(0, 3).map((c) => `<span>${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)} <strong>${reais(c.total ?? c.valor)}</strong></span>`).join("")}
-      ${lembrar.length > 3 ? `<span class="apagado">+ ${lembrar.length - 3}</span>` : ""}
-    </button>` : ""}
+    <section class="lembrete${lembrar.some((c) => c.atrasado) ? " urgente" : ""}">
+      <ul class="avisos">${lembrar.slice(0, 3).map((c, i) => `
+        <li>
+          <div class="aviso-linha">
+            <span>${icone(c.atrasado ? "alerta" : "relogio")} <b>${quando(c)}:</b> ${esc(c.nome)}</span>
+            <strong>${reais(c.total ?? c.valor)}</strong>
+            ${pagandoAviso === c.id ? "" : `<button type="button" class="paguei" data-paguei="${i}">paguei</button>`}
+          </div>
+          ${pagandoAviso === c.id ? perguntaHtml(c, i) : ""}
+        </li>`).join("")}</ul>
+      ${lembrar.length > 3 ? `<button type="button" class="link pequeno" data-nav="pagar">+ ${lembrar.length - 3} · ver todas</button>` : ""}
+    </section>` : ""}
 
     ${lembrarBackup ? `
     <section class="lembrete backup">
@@ -191,24 +204,16 @@ export function mostrarInicio(raiz, irPara) {
       <ul class="lancamentos">${deHoje.map((l) => itemHtml(l, nomesCartoes)).join("")}</ul>
     </section>` : ""}
 
-    <section class="bloco">
-      <div class="linha-topo"><h2>A pagar</h2><button type="button" class="link pequeno" data-nav="contas">ver todas →</button></div>
-      ${aPagar.length ? `<ul class="lancamentos">${aPagar.slice(0, 3).map((c) => `
-        <li class="${c.atrasado ? "atrasado" : ""}"><span class="nome">${esc(c.nome)}<small>${c.tipo === "reserva" || c.tipo === "investir" ? "" : `${c.atrasado ? "atrasada · venceu " : ""}${diaCurto.format(c.original ?? c.data)}`}</small></span>
-          <strong>${reais(c.total ?? c.valor)}</strong></li>`).join("")}</ul>
-        ${aPagar.length > 3 ? `<p class="pequeno apagado">+ ${aPagar.length - 3} conta${aPagar.length - 3 > 1 ? "s" : ""}</p>` : ""}`
-        : '<p class="apagado pequeno">Tudo pago ✓</p>'}
-    </section>
-
+    ${futuras.length ? `
     <section class="bloco">
       <div class="linha-topo"><h2>Vai entrar</h2><button type="button" class="link pequeno" data-nav="entrada">+ programar</button></div>
-      ${futuras.length ? `<ul class="lancamentos">${futuras.map((e) => `
+      <ul class="lancamentos">${futuras.map((e) => `
         <li class="entrada">
           <span class="nome">${esc(e.nome)}<small>${diaCurto.format(e.dataObj)}</small></span>
           <strong>+ ${reais(e.valor)}</strong>
           <button type="button" class="apagar" data-apagar-prog="${esc(e.id)}" aria-label="Apagar entrada programada">×</button>
-        </li>`).join("")}</ul>` : ""}
-    </section>
+        </li>`).join("")}</ul>
+    </section>` : ""}
 
     ${mensagem ? `<p class="toast" role="status">${esc(mensagem)}${podeDesfazer ? ` <button type="button" class="desfazer" data-desfazer="${esc(podeDesfazer)}">desfazer</button>` : ""}</p>` : ""}`;
 
@@ -252,6 +257,14 @@ export function mostrarInicio(raiz, irPara) {
     const alvo = (sel) => e.target.closest(sel);
     let el;
     if ((el = alvo("[data-nav]"))) return irPara(el.dataset.nav);
+    if ((el = alvo("[data-paguei]"))) { pagandoAviso = lembrar[Number(el.dataset.paguei)].id; return mostrarInicio(raiz, irPara); }
+    if ((el = alvo("[data-pagar]"))) {
+      pagandoAviso = null;
+      const novo = responder({ botao: el, itens: lembrar, config, estado, hoje: dataHoje });
+      if (!novo) return mostrarInicio(raiz, irPara);
+      avisar("Pago ✓");
+      return salvarEAtualizar({ estado: novo.estado });
+    }
     if (alvo('[data-acao="ocultar"]')) {
       // Esconder valores: fica lembrado no aparelho (vale para todas as abas).
       const esconder = !document.body.hasAttribute("data-ocultar");

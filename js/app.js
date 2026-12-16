@@ -19,6 +19,8 @@ let raiz = document.getElementById("app");
 preencherIcones(document.getElementById("abas"));
 
 function irPara(tela) {
+  // "Pagar" abre a última das duas (Contas ou Faturas) que a pessoa usou.
+  if (tela === "pagar") tela = localStorage.getItem("dindin.abaPagar") === "faturas" ? "faturas" : "contas";
   const alvo = ["config", "lancar", "entrada", "gastos", "faturas", "futuro", "contas"].includes(tela) ? `#${tela}` : "";
   if (tela === "gastos") irParaMesAtual();
   // Mudar o # dispara o "hashchange", que já redesenha. Se não mudou, redesenha aqui.
@@ -44,8 +46,9 @@ function desenhar() {
   // Abas: aparecem nas telas principais e marcam a aba aberta.
   const abas = document.getElementById("abas");
   abas.hidden = ["assistente", "lancar", "entrada"].includes(tela);
+  const abaDaTela = ["contas", "faturas"].includes(tela) ? "pagar" : tela;
   for (const b of abas.querySelectorAll("[data-aba]")) {
-    if (b.dataset.aba === tela) b.setAttribute("aria-current", "page");
+    if (b.dataset.aba === abaDaTela) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
   if (!config) return mostrarAssistente(novo, () => irPara("inicio"));

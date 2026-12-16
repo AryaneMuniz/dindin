@@ -18,7 +18,12 @@ const limparRascunho = () => localStorage.removeItem(CHAVE_RASCUNHO);
 export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = {}) {
   const { config, estado } = carregar();
   const cartoes = config.cartoes ?? [];
-  const categorias = config.categorias ?? CATEGORIAS_PADRAO;
+  // Categorias que mais usa (últimos 60 dias) primeiro; o resto na ordem dos Ajustes.
+  const uso = new Map();
+  const desde = chave(new Date(Date.now() - 60 * 86400000));
+  for (const l of estado.lancamentos) if (l.tipo === "gasto" && l.data >= desde) uso.set(l.categoria, (uso.get(l.categoria) ?? 0) + 1);
+  const ordem = config.categorias ?? CATEGORIAS_PADRAO;
+  const categorias = [...ordem].sort((a, b) => (uso.get(b) ?? 0) - (uso.get(a) ?? 0) || ordem.indexOf(a) - ordem.indexOf(b));
   // Lembra a última forma usada, mas começa no débito se nunca usou (meta: usar mais débito 😉)
   const ultima = estado.ultimaForma ?? { forma: "debito", cartaoId: cartoes[0]?.id };
 
@@ -31,7 +36,8 @@ export function mostrarLancar(raiz, irPara, avisar, { tipoInicial = "gasto" } = 
       </div><span></span>
     </header>
     <form class="form lancar" data-tipo="gasto" novalidate>
-      <input name="valor" class="valor-grande" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off" aria-label="Valor">
+      <label class="campo-valor"><span aria-hidden="true">R$</span>
+        <input name="valor" class="valor-grande" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Valor em reais"></label>
 
       <fieldset class="so-gasto chips" aria-label="Categoria">
         ${categorias.map((c, i) => `<label><input type="radio" name="categoria" value="${esc(c)}"><span>${esc(c)}</span></label>`).join("")}

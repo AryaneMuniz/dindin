@@ -8,7 +8,7 @@ import { listarFaturas, vencimentoNoMes } from "./projecao.js";
 import { definirAnterior, somarAnterior, marcarPago, desmarcarPago } from "./acoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
-import { esc, $, opcoes, diaCurto } from "./ui.js";
+import { esc, $, opcoes, diaCurto, seletorPagar } from "./ui.js";
 
 const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const SITUACAO = { paga: "paga", aberta: "aberta", fechada: "fechada", atrasada: "atrasada" };
@@ -36,7 +36,7 @@ export function mostrarFaturas(raiz) {
   const temCartao = (config.cartoes ?? []).length > 0;
 
   raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Faturas</h1></header>
+    ${seletorPagar("faturas")}
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
     <section class="bloco">
