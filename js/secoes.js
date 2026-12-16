@@ -1,0 +1,245 @@
+// secoes.js — os pedaços do formulário de configuração.
+// O MESMO pedaço serve para os dois lugares:
+//   - configuração inicial: mostra uma seção por vez (passo a passo)
+//   - tela Configurações: mostra todas juntas
+// Cada seção sabe: desenhar o HTML a partir do rascunho, e ler o formulário de volta.
+// "rascunho" = cópia de { config, estado } que só é salva quando a pessoa confirma.
+
+import { esc, opcoes, novoId, $, $$ } from "./ui.js";
+import { paraCentavos, paraCampo } from "./dinheiro.js";
+
+export const CATEGORIAS_PADRAO = [
+  "Mercado", "Comida fora", "Transporte", "Casa", "Saúde", "Pet", "Lazer", "Compras", "Beleza", "Outros",
+];
+
+const TIPOS = {
+  dia_fixo: "Dia fixo do mês",
+  ultimo_dia: "Último dia do mês",
+  dia_util: "N-ésimo dia útil",
+  semanal: "Semanal / a cada 2 semanas",
+};
+const MODOS = { antecipa: "Antecipa (dia útil antes)", adia: "Adia (dia útil depois)", mantem: "Mantém a data" };
+
+// ---------- linhas das listas ----------
+
+function linhaPagamento(p = {}) {
+  const tipo = p.tipo ?? "dia_fixo";
+  return `
+  <fieldset class="linha" data-id="${esc(p.id ?? novoId())}" data-tipo="${tipo}">
+    <label>Nome<input name="nome" value="${esc(p.nome ?? "")}" placeholder="Ex.: Salário"></label>
+    <label>Valor esperado<input name="valor" inputmode="decimal" value="${paraCampo(p.valor)}" placeholder="0,00"></label>
+    <label>Quando cai<select name="tipo">${opcoes(TIPOS, tipo)}</select></label>
+    <label class="so-dia_fixo">Dia do mês<input name="dia" type="number" min="1" max="31" inputmode="numeric" value="${p.dia ?? ""}"></label>
+    <label class="so-dia_util">Qual dia útil (ex.: 5)<input name="n" type="number" min="1" max="23" inputmode="numeric" value="${p.n ?? 5}"></label>
+    <label class="so-semanal">Repete a cada<select name="aCadaSemanas">${opcoes({ 1: "1 semana", 2: "2 semanas" }, p.aCadaSemanas ?? 1)}</select></label>
+    <label class="nao-dia_util">Se cair em fim de semana ou feriado<select name="seNaoForDiaUtil">${opcoes(MODOS, p.seNaoForDiaUtil ?? "antecipa")}</select></label>
+    <label><span class="so-semanal">Data do 1º pagamento</span><span class="nao-semanal">Vale a partir de <small>(opcional)</small></span>
+      <input name="inicio" type="date" value="${esc(p.inicio ?? "")}"></label>
+    <label>Vale até <small>(trocou de emprego? opcional)</small><input name="fim" type="date" value="${esc(p.fim ?? "")}"></label>
+    <button type="button" class="remover" data-acao="remover">Remover</button>
+  </fieldset>`;
+}
+
+function linhaCartao(c = {}) {
+  return `
+  <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
+    <label>Nome do cartão<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Cartão roxo"></label>
+    <label>Dia do fechamento<input name="fechamento" type="number" min="1" max="31" inputmode="numeric" value="${c.fechamento ?? ""}"></label>
+    <label>Dia do vencimento<input name="vencimento" type="number" min="1" max="31" inputmode="numeric" value="${c.vencimento ?? ""}"></label>
+    <label>Quanto tem na fatura agora<input name="fatura" inputmode="decimal" value="${paraCampo(c.fatura ?? 0)}"></label>
+    <button type="button" class="remover" data-acao="remover">Remover</button>
+  </fieldset>`;
+}
+
+function linhaConta(c = {}, rascunho) {
+  const pagamentos = { "": "Pela data de vencimento" };
+  for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
+  return `
+  <fieldset class="linha" data-id="${esc(c.id ?? novoId())}">
+    <label>Conta<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Aluguel"></label>
+    <label>Valor<input name="valor" inputmode="decimal" value="${paraCampo(c.valor)}" placeholder="0,00"></label>
+    <label>Dia do vencimento<input name="dia" type="number" min="1" max="31" inputmode="numeric" value="${c.dia ?? ""}"></label>
+    <label>Pago com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>
+    <button type="button" class="remover" data-acao="remover">Remover</button>
+  </fieldset>`;
+}
+
+const LINHAS = { pagamentos: linhaPagamento, cartoes: linhaCartao, contasFixas: linhaConta };
+
+function lista(nome, itens, rascunho, textoBotao) {
+  return `
+  <div class="lista" data-lista="${nome}">${(itens ?? []).map((i) => LINHAS[nome](i, rascunho)).join("")}</div>
+  <button type="button" class="secundario" data-acao="adicionar" data-lista="${nome}">${textoBotao}</button>`;
+}
+
+/** Lê os campos de cada linha de uma lista. */
+function lerLinhas(raiz, nome) {
+  return $$(`[data-lista="${nome}"] > .linha`, raiz).map((linha) => {
+    const campo = (n) => $(`[name="${n}"]`, linha)?.value.trim() ?? "";
+    return { id: linha.dataset.id, campo };
+  });
+}
+
+const numero = (t) => (t === "" ? null : Number(t));
+const diaValido = (d) => Number.isInteger(d) && d >= 1 && d <= 31;
+
+// ---------- as seções ----------
+
+export const SECOES = [
+  {
+    id: "nome",
+    titulo: "Como você quer ser chamada?",
+    ajuda: "Aparece na saudação do app.",
+    html: (r) => `<label>Nome<input name="nome" value="${esc(r.config.nome ?? "")}" placeholder="Ex.: Ary" autocomplete="given-name"></label>`,
+    ler(raiz, r) {
+      r.config.nome = $('[name="nome"]', raiz).value.trim();
+      return null;
+    },
+  },
+  {
+    id: "pagamentos",
+    titulo: "Quando o dinheiro entra?",
+    ajuda: "Cadastre cada pagamento que você recebe (adiantamento, salário, freela…). O app usa isso para saber quantos dias o dinheiro precisa durar.",
+    obrigatoria: true,
+    html: (r) => lista("pagamentos", r.config.pagamentos, r, "+ Adicionar pagamento"),
+    ler(raiz, r) {
+      const antigos = new Map((r.config.pagamentos ?? []).map((p) => [p.id, p]));
+      const novos = [];
+      for (const { id, campo } of lerLinhas(raiz, "pagamentos")) {
+        const tipo = campo("tipo");
+        const nome = campo("nome") || "Pagamento";
+        const p = {
+          id, nome, tipo,
+          valor: paraCentavos(campo("valor")) ?? 0,
+          dia: tipo === "dia_fixo" ? numero(campo("dia")) : null,
+          n: tipo === "dia_util" ? numero(campo("n")) : null,
+          aCadaSemanas: tipo === "semanal" ? Number(campo("aCadaSemanas")) : null,
+          seNaoForDiaUtil: campo("seNaoForDiaUtil") || "antecipa",
+          inicio: campo("inicio") || null,
+          fim: campo("fim") || null,
+          ajustes: antigos.get(id)?.ajustes ?? {}, // ajustes manuais continuam valendo
+        };
+        if (tipo === "dia_fixo" && !diaValido(p.dia)) return `"${nome}": informe o dia do mês (1 a 31).`;
+        if (tipo === "dia_util" && !(p.n >= 1 && p.n <= 23)) return `"${nome}": informe qual dia útil (1 a 23).`;
+        if (tipo === "semanal" && !p.inicio) return `"${nome}": informe a data do 1º pagamento.`;
+        if (p.inicio && p.fim && p.fim < p.inicio) return `"${nome}": o "vale até" está antes do início.`;
+        novos.push(p);
+      }
+      if (novos.length === 0) return "Cadastre pelo menos um pagamento.";
+      r.config.pagamentos = novos;
+      return null;
+    },
+  },
+  {
+    id: "saldo",
+    titulo: "Quanto você tem na conta agora?",
+    ajuda: "O saldo de hoje, olhando o app do banco. Se o pagamento de hoje já caiu, ele já está aqui dentro.",
+    obrigatoria: true,
+    html: (r) => `<label>Saldo<input name="saldo" inputmode="decimal" value="${r.estado.saldo?.em ? paraCampo(r.estado.saldo.valor) : ""}" placeholder="0,00"></label>`,
+    ler(raiz, r) {
+      const valor = paraCentavos($('[name="saldo"]', raiz).value);
+      if (valor == null) return "Informe o saldo (pode ser 0).";
+      r.saldoInformado = valor; // quem grava é a tela, com a data de hoje
+      return null;
+    },
+  },
+  {
+    id: "cartoes",
+    titulo: "Cartões de crédito",
+    ajuda: "Fechamento e vencimento ficam na tela da fatura, no app do banco. Não usa crédito? Pode pular.",
+    html: (r) => lista("cartoes", r.config.cartoes, r, "+ Adicionar cartão"),
+    ler(raiz, r) {
+      const novos = [];
+      for (const { id, campo } of lerLinhas(raiz, "cartoes")) {
+        const nome = campo("nome") || "Cartão";
+        const c = {
+          id, nome,
+          fechamento: numero(campo("fechamento")),
+          vencimento: numero(campo("vencimento")),
+          fatura: paraCentavos(campo("fatura")) ?? 0,
+        };
+        if (!diaValido(c.fechamento) || !diaValido(c.vencimento)) return `"${nome}": informe os dias de fechamento e vencimento (1 a 31).`;
+        novos.push(c);
+      }
+      r.config.cartoes = novos;
+      return null;
+    },
+  },
+  {
+    id: "contasFixas",
+    titulo: "Contas fixas",
+    ajuda: "Aluguel, luz, internet, faculdade… Em \"pago com qual dinheiro?\" escolha o pagamento que cobre a conta: ela fica reservada desde o dia em que esse dinheiro cai.",
+    html: (r) => lista("contasFixas", r.config.contasFixas, r, "+ Adicionar conta"),
+    ler(raiz, r) {
+      const novos = [];
+      for (const { id, campo } of lerLinhas(raiz, "contasFixas")) {
+        const nome = campo("nome") || "Conta";
+        const c = { id, nome, valor: paraCentavos(campo("valor")) ?? 0, dia: numero(campo("dia")), pagamentoId: campo("pagamentoId") || null };
+        if (!diaValido(c.dia)) return `"${nome}": informe o dia do vencimento (1 a 31).`;
+        novos.push(c);
+      }
+      r.config.contasFixas = novos;
+      return null;
+    },
+  },
+  {
+    id: "metas",
+    titulo: "Guardar e investir",
+    ajuda: "Quanto separar por mês e com qual pagamento. A reserva de emergência costuma ser de 3 a 6 meses do seu custo de vida.",
+    html(r) {
+      const m = r.config.metas ?? {};
+      const pagamentos = { "": "Não separar automaticamente" };
+      for (const p of r.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
+      return `
+      <label>Guardar por mês<input name="guardar" inputmode="decimal" value="${paraCampo(m.guardar ?? 0)}"></label>
+      <label>Investir por mês<input name="investir" inputmode="decimal" value="${paraCampo(m.investir ?? 0)}"></label>
+      <label>Separar com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, m.pagamentoId ?? "")}</select></label>
+      <label>Tamanho da reserva de emergência<input name="reservaAlvo" inputmode="decimal" value="${paraCampo(m.reservaAlvo ?? 0)}"></label>
+      <label>Quanto já tem guardado na reserva<input name="reserva" inputmode="decimal" value="${paraCampo(r.estado.reserva ?? 0)}"></label>
+      <label class="check"><input name="reservaPrimeiro" type="checkbox"${m.reservaPrimeiro ?? true ? " checked" : ""}>
+        Reserva primeiro: enquanto ela não completa, guardar + investir vão para ela</label>`;
+    },
+    ler(raiz, r) {
+      const campo = (n) => $(`[name="${n}"]`, raiz);
+      r.config.metas = {
+        guardar: paraCentavos(campo("guardar").value) ?? 0,
+        investir: paraCentavos(campo("investir").value) ?? 0,
+        pagamentoId: campo("pagamentoId").value || null,
+        reservaAlvo: paraCentavos(campo("reservaAlvo").value) ?? 0,
+        reservaPrimeiro: campo("reservaPrimeiro").checked,
+      };
+      r.estado.reserva = paraCentavos(campo("reserva").value) ?? 0;
+      return null;
+    },
+  },
+  {
+    id: "categorias",
+    titulo: "Categorias de gasto",
+    ajuda: "Separe por vírgula. Elas aparecem como botões na hora de lançar um gasto.",
+    html: (r) => `<label>Categorias<textarea name="categorias" rows="3">${esc((r.config.categorias ?? CATEGORIAS_PADRAO).join(", "))}</textarea></label>`,
+    ler(raiz, r) {
+      const lista = $('[name="categorias"]', raiz).value.split(",").map((t) => t.trim()).filter(Boolean);
+      r.config.categorias = lista.length ? [...new Set(lista)] : CATEGORIAS_PADRAO;
+      return null;
+    },
+  },
+];
+
+/** Liga os botões "+ Adicionar" / "Remover" e o "Quando cai" que mostra/esconde campos.
+ *  Usa DELEGAÇÃO: um único ouvinte na raiz atende até as linhas criadas depois. */
+export function ligarEventos(raiz, rascunho) {
+  raiz.addEventListener("click", (e) => {
+    const botao = e.target.closest("[data-acao]");
+    if (!botao) return;
+    if (botao.dataset.acao === "remover") botao.closest(".linha").remove();
+    if (botao.dataset.acao === "adicionar") {
+      const nome = botao.dataset.lista;
+      const destino = $(`[data-lista="${nome}"].lista`, raiz);
+      destino.insertAdjacentHTML("beforeend", LINHAS[nome]({}, rascunho));
+      destino.lastElementChild.querySelector("input")?.focus();
+    }
+  });
+  raiz.addEventListener("change", (e) => {
+    if (e.target.name === "tipo") e.target.closest(".linha").dataset.tipo = e.target.value;
+  });
+}

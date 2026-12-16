@@ -172,7 +172,9 @@ function aplicarAjuste(regra, data) {
   return novo ? lerChave(novo) : data;
 }
 
-/** Todos os pagamentos de uma lista de regras entre `de` e `ate` (inclusive), em ordem. */
+/** Todos os pagamentos de uma lista de regras entre `de` e `ate` (inclusive), em ordem.
+ *  Cada item: { data (a final), original (a calculada, antes do ajuste manual), regra }.
+ *  `original` é a chave usada em regra.ajustes. */
 export function pagamentosEntre(regras, de, ate) {
   const resultado = [];
   for (const regra of regras) {
@@ -181,8 +183,9 @@ export function pagamentosEntre(regras, de, ate) {
       let d = lerChave(regra.inicio);
       while (d <= ate) {
         if (dentroDaVigencia(regra, d)) {
-          const final = aplicarAjuste(regra, ajustarParaDiaUtil(d, regra.seNaoForDiaUtil ?? "antecipa"));
-          if (final >= de && final <= ate) resultado.push({ data: final, regra });
+          const calculada = ajustarParaDiaUtil(d, regra.seNaoForDiaUtil ?? "antecipa");
+          const final = aplicarAjuste(regra, calculada);
+          if (final >= de && final <= ate) resultado.push({ data: final, original: calculada, regra });
         }
         d = somarDias(d, passo);
       }
@@ -197,7 +200,7 @@ export function pagamentosEntre(regras, de, ate) {
         const calculada = dataMensal(regra, ano, mes);
         if (calculada && dentroDaVigencia(regra, calculada)) {
           const final = aplicarAjuste(regra, calculada);
-          if (final >= de && final <= ate) resultado.push({ data: final, regra });
+          if (final >= de && final <= ate) resultado.push({ data: final, original: calculada, regra });
         }
         mes++;
         if (mes === 13) { mes = 1; ano++; }
