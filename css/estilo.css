@@ -387,3 +387,28 @@ main { padding-bottom: calc(var(--altura-abas) + 90px + env(safe-area-inset-bott
 .extrato td { padding: 7px 4px; border-bottom: 1px solid var(--borda); vertical-align: top; }
 .extrato th:nth-child(n+3), .extrato td:nth-child(n+3) { text-align: right; white-space: nowrap; }
 .extrato tr:last-child td { border-bottom: none; }
+
+/* ---------- Mais limpo (17/12) ---------- */
+/* "+" no meio da barra de abas, no lugar do botão flutuante que tapava a tela */
+.abas .mais { flex: 0 0 auto; padding: 0 6px; }
+.abas .mais span {
+  filter: none; opacity: 1;
+  width: 52px; height: 52px; margin-top: -18px;
+  display: grid; place-items: center;
+  border-radius: 99px;
+  background: var(--ok); color: #10241a;
+  font-size: 2rem; font-weight: 700; line-height: 1;
+  box-shadow: 0 6px 18px #0009;
+}
+main { padding-bottom: calc(var(--altura-abas) + 24px + env(safe-area-inset-bottom)); }
+
+.saudacao .data::first-letter { text-transform: uppercase; }
+.cartao .linha-topo { align-items: baseline; }
+.cartao .conta { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 8px; font-size: 0.92rem; }
+
+/* lista "A pagar": quadradinho · nome · data · valor numa linha só */
+.compromissos label { gap: 10px; }
+.compromissos .nome { flex: 1; }
+.compromissos label > small { white-space: nowrap; }
+.saudacao .data { display: inline-block; }
+.topo .icone { padding: 6px 10px; font-size: 1.1rem; }

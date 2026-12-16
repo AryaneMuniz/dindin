@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { criarData } from "../js/datas.js";
-import { projetar, eventosFuturos, listarFaturas, fechamentoDaFatura, vencimentoNoMes, mediaDiaria } from "../js/projecao.js";
+import { projetar, eventosFuturos, podeGastar, listarFaturas, fechamentoDaFatura, vencimentoNoMes, mediaDiaria } from "../js/projecao.js";
 import { definirAnterior, marcarPago } from "../js/acoes.js";
 import { adicionarLancamento } from "../js/lancamentos.js";
 import { estadoVazio } from "../js/armazenamento.js";
@@ -42,7 +42,7 @@ test("eventos: aluguel já pago não entra; luz 05/01; salário 31/12; fatura 05
     "5/1 Luz -10000",
     "5/1 Fatura Cartão A -40000",
     "15/1 Adiantamento 100000",
-    "15/1 Aluguel -50000",
+    "21/1 Aluguel -50000", // ligada ao adiantamento: sai no vencimento (21), dentro do período
     "29/1 Salário 150000", // 31/01/2027 é domingo → antecipa para sexta 29
     "29/1 Guardar / investir -20000",
   ]);
@@ -128,4 +128,37 @@ test("média diária dos últimos 30 dias", () => {
     { tipo: "entrada", data: "2026-12-12", valor: 50000 },
   ] };
   assert.equal(mediaDiaria({ estado: est, hoje }), 200);
+});
+
+test("pode gastar: divide até o dia mais apertado (aqui, a véspera do salário)", () => {
+  const r = podeGastar({ config, estado: estadoBase(), hoje });
+  assert.equal(r.ate.getDate(), 30);
+  assert.equal(r.dias, 15);
+  assert.equal(r.porDia, Math.floor(35000 / 15));
+});
+
+test("pode gastar: olha além do salário quando a fatura come o salário", () => {
+  const est = estadoBase();
+  est.faturas.c1["2027-01-05"] = 140000;
+  const r = podeGastar({ config, estado: est, hoje });
+  // em 14/01 (véspera do adiantamento): 5000 + 30000 + 150000 − 20000 − 10000 − 140000 = 15000, em 30 dias
+  assert.equal(`${r.ate.getDate()}/${r.ate.getMonth() + 1}`, "14/1");
+  assert.equal(r.dias, 30);
+  assert.equal(r.porDia, 500);
+  assert.ok(r.eventos.some((e) => e.nome === "Fatura Cartão A"));
+});
+
+test("pode gastar: entrada com 'já contar' vale desde hoje; sem, só no dia", () => {
+  const est = { ...estadoBase(), saldo: { valor: 0, em: "2026-12-16" } };
+  assert.equal(podeGastar({ config, estado: est, hoje }).porDia, 0);
+  const cfg = { ...config, entradasProgramadas: [{ ...config.entradasProgramadas[0], contarAntes: true }] };
+  assert.equal(podeGastar({ config: cfg, estado: est, hoje }).porDia, 2000); // 30000 ÷ 15
+});
+
+test("pode gastar: o gasto de hoje não muda o valor por dia, só o que resta", () => {
+  const est = estadoBase();
+  est.saldo.valor -= 1000; // gastou R$ 10 no débito hoje
+  const r = podeGastar({ config, estado: est, hoje, gastoHoje: 1000 });
+  assert.equal(r.porDia, Math.floor(35000 / 15));
+  assert.equal(r.restaHoje, r.porDia - 1000);
 });

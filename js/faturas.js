@@ -16,6 +16,7 @@ const SITUACAO = { paga: "paga", aberta: "aberta", fechada: "fechada", atrasada:
 let abertas = new Set();  // faturas expandidas (cartao:venc)
 let perguntando = null;   // fatura que está perguntando "tirar do saldo?"
 let verPagas = false;
+let novaAberta = false;   // formulário "+ parcela de compra antiga"
 
 export function mostrarFaturas(raiz) {
   const { config, estado } = carregar();
@@ -35,12 +36,11 @@ export function mostrarFaturas(raiz) {
   const temCartao = (config.cartoes ?? []).length > 0;
 
   raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Faturas</h1>
-      <p class="apagado pequeno">Organizadas pelo mês do vencimento. Toque numa fatura para ver as compras.</p></header>
+    <header class="topo"><h1 class="titulo-tela">Faturas</h1></header>
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
     <section class="bloco">
-      <div class="linha-bloco"><span>Tudo que ainda falta pagar</span><strong>${reais(aPagar)}</strong></div>
+      <div class="linha-bloco"><span>Falta pagar</span><strong>${reais(aPagar)}</strong></div>
     </section>`}
 
     ${[...porMes].map(([m, faturas]) => {
@@ -58,16 +58,16 @@ export function mostrarFaturas(raiz) {
     ${verPagas ? '<button type="button" class="link" data-acao="ver-pagas">esconder faturas pagas antigas</button>' : ""}
 
     ${temCartao ? `
+    <button type="button" class="link" data-acao="nova">${novaAberta ? "fechar" : "+ parcela de compra antiga"}</button>
+    ${novaAberta ? `
     <section class="bloco">
-      <h2>Parcela de antes do app</h2>
-      <p class="ajuda">Já sabe quanto vem numa fatura futura por causa de compras antigas (ex.: parcela 3 de 6)? Coloque aqui. Ela entra nas faturas e na aba Futuro.</p>
       <form class="form" data-form="nova-parcela">
         <label>Cartão<select name="cartao">${opcoes(Object.fromEntries(config.cartoes.map((c) => [c.id, c.nome])))}</select></label>
         <label>Mês do vencimento<input name="mes" type="month" value="${mesAtual}"></label>
-        <label>Valor de antes do app nessa fatura<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Valor<input name="valor" inputmode="decimal" placeholder="0,00"></label>
         <button class="primario">Salvar</button>
       </form>
-    </section>` : ""}`;
+    </section>` : ""}` : ""}`;
 
   function faturaHtml(f) {
     const k = `${f.cartao.id}:${f.venc}`;
@@ -91,13 +91,12 @@ export function mostrarFaturas(raiz) {
           ${f.compras.length ? `<ul class="lancamentos">${f.compras.map((c) => `
             <li><span class="nome">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}</small></span>
               <strong>${reais(c.valor)}</strong></li>`).join("")}</ul>`
-            : '<p class="apagado pequeno">Nenhuma compra lançada no app nesta fatura.</p>'}
-          <div class="linha-bloco"><span>Compras no app</span><strong>${reais(f.doApp)}</strong></div>
-          <div class="linha-bloco"><span>De antes do app</span><strong>${reais(f.anterior)}</strong></div>
+            : ""}
+          ${f.anterior ? `<div class="linha-bloco"><span>Compras antigas</span><strong>${reais(f.anterior)}</strong></div>` : ""}
           ${paga ? "" : `
           <form class="inline" data-form="anterior:${esc(k)}">
-            <input name="valor" inputmode="decimal" value="${paraCampo(f.anterior)}" aria-label="Valor de antes do app">
-            <button class="secundario">Mudar</button>
+            <input name="valor" inputmode="decimal" value="${paraCampo(f.anterior)}" aria-label="Valor de compras antigas">
+            <button class="secundario">Mudar antigas</button>
           </form>`}
           ${paga ? `<button type="button" class="link pequeno" data-desfazer="${esc(k)}">desfazer "paga"</button>`
             : perguntando === k ? `
@@ -120,6 +119,7 @@ export function mostrarFaturas(raiz) {
   raiz.onclick = (e) => {
     const el = (sel) => e.target.closest(sel);
     let b;
+    if (el('[data-acao="nova"]')) { novaAberta = !novaAberta; return mostrarFaturas(raiz); }
     if (el('[data-acao="ver-pagas"]')) { verPagas = !verPagas; return mostrarFaturas(raiz); }
     if ((b = el("[data-abrir]"))) {
       const k = b.dataset.abrir;
@@ -156,6 +156,7 @@ export function mostrarFaturas(raiz) {
       const venc = vencimentoNoMes(cartao, mes);
       if (estado.pagos[`fatura:${cartao.id}:${venc}`]) return; // fatura já paga: não mexe
       abertas.add(`${cartao.id}:${venc}`);
+      novaAberta = false;
       gravar(definirAnterior({ estado, cartaoId: cartao.id, venc, valor: v }));
     }
   };

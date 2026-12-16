@@ -11,7 +11,7 @@
 //   − gasto do dia a dia (um valor por dia que a pessoa escolhe), a partir de amanhã
 // O que já passou e está pago não entra de novo; o que está atrasado entra HOJE.
 
-import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual } from "./datas.js";
+import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
 
 const maior = (a, b) => (a > b ? a : b);
@@ -37,7 +37,7 @@ export function mediaDiaria({ estado, hoje }) {
 }
 
 /** Todos os acontecimentos futuros, cada um com data e valor (+ entra, − sai). */
-export function eventosFuturos({ config, estado, hoje, ate }) {
+export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false }) {
   const eventos = [];
   const pagos = estado.pagos ?? {};
   const atual = pagamentoAtual(config.pagamentos, hoje);
@@ -57,7 +57,9 @@ export function eventosFuturos({ config, estado, hoje, ate }) {
   for (const e of config.entradasProgramadas ?? []) {
     if (estado.recebidos?.[`prog:${e.id}`]) continue;
     const d = lerChave(e.data);
-    if (d <= ate) add(d, "entrada", e.nome, e.valor, { aConfirmar: d <= hoje });
+    // "Já contar no pode gastar": na conta do dia ela vale desde hoje.
+    const quando = contarAntes && e.contarAntes ? hoje : d;
+    if (d <= ate) add(quando, "entrada", e.nome, e.valor, { aConfirmar: d <= hoje });
   }
 
   // ---- contas fixas ----
@@ -65,10 +67,13 @@ export function eventosFuturos({ config, estado, hoje, ate }) {
     if (!(conta.valor > 0)) continue;
     const regra = conta.pagamentoId && config.pagamentos.find((p) => p.id === conta.pagamentoId);
     if (regra) {
-      // Ligada a um pagamento: sai no dia em que esse pagamento cai.
+      // Ligada a um pagamento: é paga com o dinheiro dele. Sai no vencimento, se ele cair
+      // antes do pagamento seguinte; senão (venceu antes), no dia em que o dinheiro cai.
       for (const p of pagamentosEntre([regra], inicio, ate)) {
         if (pagos[`conta:${conta.id}:${chave(p.data)}`]) continue;
-        add(p.data, "conta", conta.nome, -conta.valor);
+        const seguinte = pagamentosEntre(config.pagamentos, somarDias(p.data, 1), somarDias(p.data, 62))[0];
+        const venc = proximoDiaDoMes(conta.dia, p.data);
+        add(seguinte && venc >= seguinte.data ? p.data : venc, "conta", conta.nome, -conta.valor);
       }
     } else {
       // Sem ligação: sai no dia do vencimento, todo mês.
@@ -142,6 +147,46 @@ export function projetar({ config, estado, hoje, ate = fimDoAnoQueVem(hoje), gas
     if (saldo < menor) { menor = saldo; menorDia = d; }
   }
   return { meses, saldoFinal: saldo, menor, menorDia };
+}
+
+/**
+ * "Quanto posso gastar hoje" olhando PARA A FRENTE, como a planilha.
+ *
+ * Não basta dividir o dinheiro até o próximo pagamento: se o pagamento seguinte já
+ * chega comprometido (ex.: o salário quase todo vai para a fatura), gastar tudo agora
+ * deixa faltar depois. Então testamos cada dia D até a véspera do 3º pagamento:
+ *   dinheiro em D (com tudo que entra e sai até lá) ÷ dias de hoje até D
+ * O MENOR desses valores é o quanto dá para gastar por dia sem o saldo ficar negativo
+ * em nenhum dia. O dia D que dá o menor valor é o "dia mais apertado".
+ *
+ * O gasto de hoje volta para a conta (o dia começou com ele), como no calculo.js:
+ * assim o valor por dia não muda a cada cafezinho, só o "resta hoje".
+ */
+export function podeGastar({ config, estado, hoje, gastoHoje = 0 }) {
+  const futuros = pagamentosEntre(config.pagamentos, somarDias(hoje, 1), somarDias(hoje, 400));
+  if (!futuros.length) return null;
+  const ate = futuros[2] ? somarDias(futuros[2].data, -1) : futuros.at(-1).data;
+  const eventos = eventosFuturos({ config, estado, hoje, ate, contarAntes: true });
+
+  let base = estado.saldo.valor + gastoHoje;
+  let i = 0, melhor = null;
+  for (let d = hoje, n = 1; d <= ate; d = somarDias(d, 1), n++) {
+    for (; i < eventos.length && eventos[i].data <= d; i++) base += eventos[i].valor;
+    const porDia = Math.floor(base / n);
+    if (!melhor || porDia < melhor.porDia) melhor = { porDia, ate: d, dias: n, sobra: base, ultimo: i };
+  }
+  const restaHoje = melhor.porDia - gastoHoje;
+  return {
+    porDia: melhor.porDia,
+    ate: melhor.ate,             // o dia mais apertado
+    dias: melhor.dias,           // de hoje até ele, contando hoje
+    sobra: melhor.sobra,         // dinheiro nesse dia, sem gasto do dia a dia (com o de hoje devolvido)
+    eventos: eventos.slice(0, melhor.ultimo), // tudo que entra e sai até ele
+    restaHoje,
+    estourou: restaHoje < 0,
+    noVermelho: melhor.sobra < 0,
+    proximo: futuros[0],
+  };
 }
 
 /** Em que dia fecha a fatura que vence em `venc` (o último fechamento antes do vencimento). */

@@ -22,31 +22,25 @@ export function mostrarFuturo(raiz) {
   const cor = (v) => (v < 0 ? "negativo" : "");
 
   raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Futuro</h1>
-      <p class="apagado pequeno">Como na planilha: o saldo de hoje vai passando de mês em mês, com tudo que já está combinado.</p></header>
+    <header class="topo"><h1 class="titulo-tela">Futuro</h1></header>
 
     <section class="cartao" data-estado="${r.saldoFinal < 0 ? "vermelho" : "ok"}">
       <p class="rotulo">Em ${dataLonga.format(ate)} você teria</p>
       <p class="valor">${reais(r.saldoFinal)}</p>
-      <p class="proximo">${r.menor < 0
-        ? `⚠️ O saldo fica negativo: o pior dia é ${dataLonga.format(r.menorDia)} (${reais(r.menor)}).`
-        : `O menor saldo no caminho: ${reais(r.menor)} em ${dataLonga.format(r.menorDia)}.`}</p>
+      <p class="proximo">${r.menor < 0 ? "⚠️ " : ""}Menor saldo: ${reais(r.menor)} em ${diaCurto.format(r.menorDia)}</p>
     </section>
 
     <section class="bloco">
-      <h2>Gasto do dia a dia</h2>
-      <p class="ajuda">Quanto você imagina gastar por dia além das contas (mercado, café, uber…). Ele sai todo dia a partir de amanhã.
-        ${media > 0 ? `Sua média dos últimos 30 dias é <strong>${reais(media)}</strong> por dia.` : ""}</p>
+      <h2>Gasto por dia</h2>
       <form class="inline" data-form="diario">
         <input name="valor" inputmode="decimal" value="${paraCampo(gastoDiario)}" aria-label="Gasto por dia">
         <button class="secundario">Usar</button>
       </form>
-      ${media > 0 && media !== gastoDiario ? `<button type="button" class="link pequeno" data-media="${media}">usar a minha média (${reais(media)})</button>` : ""}
+      ${media > 0 && media !== gastoDiario ? `<button type="button" class="link pequeno" data-media="${media}">usar minha média: ${reais(media)}</button>` : ""}
     </section>
 
     <section class="bloco">
       <h2>Mês a mês</h2>
-      <p class="pequeno apagado">Toque num mês para ver dia a dia.</p>
       <ul class="meses">
         ${r.meses.map((m) => {
           const k = `${m.ano}-${m.mes}`;
@@ -64,15 +58,14 @@ export function mostrarFuturo(raiz) {
       </ul>
     </section>
 
-    <p class="periodo">Conta com: pagamentos, entradas programadas, contas fixas, faturas que ainda não foram pagas,
-      guardar/investir e o gasto do dia a dia. Mudou algo? Ajuste em Ajustes ou em Faturas.</p>`;
+`;
 
   function mesHtml(m) {
     return `
           <div class="detalhe">
             <div class="linha-bloco"><span>Começa com</span><strong class="${cor(m.saldoInicio)}">${reais(m.saldoInicio)}</strong></div>
             <div class="linha-bloco"><span>Entradas</span><strong class="positivo">+ ${reais(m.entradas)}</strong></div>
-            <div class="linha-bloco"><span>Contas, faturas, guardar</span><strong>− ${reais(m.saidas)}</strong></div>
+            <div class="linha-bloco"><span>Saídas</span><strong>− ${reais(m.saidas)}</strong></div>
             ${m.diaADia ? `<div class="linha-bloco"><span>Dia a dia (${reais(gastoDiario)}/dia)</span><strong>− ${reais(m.diaADia)}</strong></div>` : ""}
             <div class="linha-bloco"><span>Termina com</span><strong class="${cor(m.saldoFim)}">${reais(m.saldoFim)}</strong></div>
             ${m.eventos.length ? `
@@ -86,7 +79,7 @@ export function mostrarFuturo(raiz) {
                   <td class="${cor(ev.saldoDepois)}">${reais(ev.saldoDepois)}</td>
                 </tr>`).join("")}</tbody>
             </table>
-            ${m.diaADia ? '<p class="pequeno apagado">O saldo de cada linha já desconta o gasto do dia a dia até aquele dia.</p>' : ""}`
+`
             : '<p class="apagado pequeno">Nada combinado neste mês.</p>'}
           </div>`;
   }

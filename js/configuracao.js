@@ -107,8 +107,7 @@ export function mostrarConfiguracoes(raiz, aoSair) {
   const rascunho = { config: structuredClone(config), estado: structuredClone(estado) };
 
   raiz.innerHTML = `
-    <header class="topo"><h1 class="titulo-tela">Ajustes</h1>
-      <p class="apagado pequeno">Mudou algo? Toque em Salvar no fim.</p></header>
+    <header class="topo"><h1 class="titulo-tela">Ajustes</h1></header>
     <form class="form" novalidate>
       ${SECOES.map((s) => secaoHtml(s, rascunho)).join("")}
       <p class="erro" role="alert" hidden></p>

@@ -3,8 +3,11 @@
 App de finanças pessoais para o celular. Ao abrir, ele mostra o dia e **quanto você pode gastar hoje**.
 
 ```
-pode gastar hoje = (saldo − contas que ainda vencem − guardar/investir) ÷ dias até o próximo pagamento
+para cada dia D até a véspera do 3º pagamento:
+  (saldo + tudo que entra − tudo que sai até D) ÷ dias de hoje até D
+pode gastar por dia = o MENOR desses valores (o "dia mais apertado")
 ```
+Assim o app não deixa gastar hoje o dinheiro que vai faltar depois do próximo pagamento.
 
 - Instalável no celular como app (PWA), abre até sem internet.
 - **Os dados ficam só no seu aparelho.** Este repositório guarda apenas o código, nenhum valor de ninguém.
@@ -23,7 +26,7 @@ python -m http.server 8000  # abre em http://localhost:8000
 |---|---|
 | `index.html` | a página (as telas são desenhadas dentro de `<main id="app">`) |
 | `css/estilo.css` | o visual |
-| `js/app.js` | o "porteiro": escolhe a tela e cuida da barra de abas (Hoje, Faturas, Futuro, Gastos, Ajustes) |
+| `js/app.js` | o "porteiro": escolhe a tela e cuida da barra de abas (Hoje, Faturas, +, Futuro, Gastos; Ajustes na ⚙️) |
 | `js/inicio.js` | tela principal: "você pode gastar hoje", saldo, contas do período, reserva |
 | `js/configuracao.js` | configuração inicial (passo a passo) e tela Configurações, backup |
 | `js/secoes.js` | as partes do formulário (pagamentos, saldo, cartões, contas, metas, categorias) |
