@@ -70,7 +70,7 @@ small { font-size: 0.8em; color: var(--apagado); font-weight: 400; }
 .cartao[data-estado="estourou"] .valor { color: var(--alerta); }
 .cartao[data-estado="vermelho"] .valor { color: var(--perigo); }
 .proximo { color: var(--apagado); font-size: 0.95rem; }
-.total-livre { color: var(--apagado); font-size: 0.8rem; margin-top: -4px; }
+.total-livre { color: var(--apagado); font-size: 0.8rem; margin-top: 2px; }
 
 /* ---------- blocos ---------- */
 .bloco, .secao, .aviso-pagamento {

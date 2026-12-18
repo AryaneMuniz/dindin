@@ -173,11 +173,11 @@ export function mostrarInicio(raiz, irPara) {
     <section class="cartao" data-estado="${situacao}" aria-live="polite">
       <p class="rotulo">${rotulo}</p>
       <p class="valor">${numero("pode", valor)}</p>
-      ${r.noVermelho ? "" : `<p class="total-livre">${reais(Math.max(0, r.sobra - gastoHoje))} no total até ${ate}</p>`}
       <div class="linha-topo">
         <p class="proximo">${linha}</p>
         <button type="button" class="link pequeno" data-acao="conta" aria-expanded="${verConta}">${verConta ? "fechar" : "ver a conta"}</button>
       </div>
+      ${r.noVermelho ? "" : `<p class="total-livre">${reais(Math.max(0, r.sobra - gastoHoje))} no total até ${ate}</p>`}
       ${seguidos >= 2 ? `<p class="sequencia">${icone("chama")} ${seguidos} dias dentro do combinado</p>` : ""}
       <div class="mini">
         <button type="button" class="mini-item" data-abrir="ajustar" aria-label="Ajustar saldo"><span>Saldo</span><strong>${numero("saldo", estado.saldo.valor)}</strong></button>
