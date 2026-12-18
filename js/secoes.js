@@ -78,10 +78,12 @@ function linhaConta(c = {}, rascunho) {
   const pagamentos = { "": "Pela data de vencimento" };
   for (const p of rascunho.config.pagamentos ?? []) pagamentos[p.id] = `Com o ${p.nome}`;
   return item(`data-id="${esc(c.id ?? novoId())}"`, !c.id, c.nome || "Nova conta",
-    c.id ? `dia ${c.dia} · ${reais(c.valor ?? 0)}` : "", `
+    c.id ? `dia ${c.dia}${c.mudaEm && c.diaNovo ? ` → ${c.diaNovo} em ${c.mudaEm.slice(5)}/${c.mudaEm.slice(2, 4)}` : ""} · ${reais(c.valor ?? 0)}` : "", `
     <label>Conta<input name="nome" value="${esc(c.nome ?? "")}" placeholder="Ex.: Aluguel"></label>
     <label>Valor<input name="valor" inputmode="decimal" value="${paraCampo(c.valor)}" placeholder="0,00"></label>
     <label>Dia do vencimento<input name="dia" type="number" min="1" max="31" inputmode="numeric" value="${c.dia ?? ""}"></label>
+    <label>O vencimento muda a partir de <small>(opcional)</small><input name="mudaEm" type="month" value="${esc(c.mudaEm ?? "")}"></label>
+    <label>Novo dia do vencimento<input name="diaNovo" type="number" min="1" max="31" inputmode="numeric" value="${c.diaNovo ?? ""}"></label>
     <label>Pago com qual dinheiro?<select name="pagamentoId">${opcoes(pagamentos, c.pagamentoId ?? "")}</select></label>`);
 }
 
@@ -250,6 +252,12 @@ export const SECOES = [
         const nome = campo("nome") || "Conta";
         const c = { id, nome, valor: paraCentavos(campo("valor")) ?? 0, dia: numero(campo("dia")), pagamentoId: campo("pagamentoId") || null };
         if (!diaValido(c.dia)) return `"${nome}": informe o dia do vencimento (1 a 31).`;
+        const mudaEm = campo("mudaEm"), diaNovo = numero(campo("diaNovo"));
+        if (mudaEm || campo("diaNovo")) {
+          if (!/^\d{4}-\d{2}$/.test(mudaEm ?? "")) return `"${nome}": escolha o mês em que o vencimento muda.`;
+          if (!diaValido(diaNovo)) return `"${nome}": informe o novo dia do vencimento (1 a 31).`;
+          Object.assign(c, { mudaEm, diaNovo });
+        }
         // Desde quando vale: conta nova não fica "atrasada" nos meses de antes do cadastro.
         // Na configuração inicial fica sem data: o app pergunta "já pagou?" no fim.
         const antiga = (r.config.contasFixas ?? []).find((x) => x.id === id);

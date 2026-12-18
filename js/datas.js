@@ -132,6 +132,26 @@ export function ajustarParaDiaUtil(data, modo) {
 }
 
 /** A primeira data >= `de` em que cai o "dia X" de um mês (dia 31 em mês curto = último dia). */
+/**
+ * Dia de vencimento de uma conta fixa num mês. A conta pode mudar de dia a partir de um
+ * mês ("mudaEm": "2027-02", "diaNovo": 15): antes dele vale o dia antigo.
+ */
+export function diaDaConta(conta, ano, mes) {
+  const am = `${ano}-${String(mes).padStart(2, "0")}`;
+  return conta.mudaEm && conta.diaNovo && am >= conta.mudaEm ? conta.diaNovo : conta.dia;
+}
+
+/** Próximo vencimento da conta a partir de `de` (respeita a mudança de dia). */
+export function proximoVencimentoDaConta(conta, de) {
+  for (let i = 0; i < 3; i++) {
+    const m = new Date(de.getFullYear(), de.getMonth() + i, 1);
+    const ano = m.getFullYear(), mes = m.getMonth() + 1;
+    const data = criarData(ano, mes, Math.min(diaDaConta(conta, ano, mes), ultimoDiaDoMes(ano, mes)));
+    if (data >= de) return data;
+  }
+  return null;
+}
+
 export function proximoDiaDoMes(dia, de) {
   for (let i = 0; i < 3; i++) {
     const inicioDoMes = new Date(de.getFullYear(), de.getMonth() + i, 1);

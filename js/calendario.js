@@ -40,7 +40,7 @@ function evento({ uid, titulo, dia, hoje }) {
 /** Texto do arquivo .ics com contas fixas e cartões. */
 export function gerarIcs({ config, hoje }) {
   const eventos = [
-    ...(config.contasFixas ?? []).map((c) => evento({ uid: `conta-${c.id}`, titulo: `Vence: ${c.nome}`, dia: c.dia, hoje })),
+    ...(config.contasFixas ?? []).map((c) => evento({ uid: `conta-${c.id}`, titulo: `Vence: ${c.nome}`, dia: c.diaNovo ?? c.dia, hoje })),
     ...(config.cartoes ?? []).map((c) => evento({ uid: `cartao-${c.id}`, titulo: `Vence a fatura: ${c.nome}`, dia: c.vencimento, hoje })),
   ];
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//dindin//lembretes//PT", "CALSCALE:GREGORIAN", ...eventos, "END:VCALENDAR", ""].join("\r\n");

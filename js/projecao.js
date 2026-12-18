@@ -11,7 +11,7 @@
 //   − gasto do dia a dia (um valor por dia que a pessoa escolhe), a partir de amanhã
 // O que já passou e está pago não entra de novo; o que está atrasado entra HOJE.
 
-import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes } from "./datas.js";
+import { chave, lerChave, somarDias, criarData, ultimoDiaDoMes, pagamentosEntre, pagamentoAtual, proximoDiaDoMes, diaDaConta, proximoVencimentoDaConta } from "./datas.js";
 import { chaveRecebimento } from "./acoes.js";
 import { faturaAtual } from "./cartoes.js";
 import { assinaturasPrevistas } from "./assinaturas.js";
@@ -106,7 +106,7 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
       // (sem ajuste manual de data, para não "despagar" a conta se o dia mudar).
       const vistos = new Set();
       for (const p of pagamentosEntre([regra], inicioContas, ate)) {
-        const venc = proximoDiaDoMes(conta.dia, p.data);
+        const venc = proximoVencimentoDaConta(conta, p.data);
         if (vistos.has(chave(venc))) continue;
         vistos.add(chave(venc));
         if (valeDesde(conta) && venc < valeDesde(conta)) continue;
@@ -125,7 +125,7 @@ export function eventosFuturos({ config, estado, hoje, ate, contarAntes = false,
       // Sem ligação: sai no dia do vencimento, todo mês.
       let ano = inicioContas.getFullYear(), mes = inicioContas.getMonth() + 1;
       for (;;) {
-        const d = diaNoMes(ano, mes, conta.dia);
+        const d = diaNoMes(ano, mes, diaDaConta(conta, ano, mes));
         if (d > ate) break;
         const id = `conta:${conta.id}:${chave(d)}`;
         if (valeDesde(conta) && d < valeDesde(conta)) { /* cadastrada depois */ }

@@ -10,7 +10,7 @@
 //    O que já estava na fatura ANTES do app fica com o pagamento que paga a fatura.
 //  - meta: guardar / investir, no período do pagamento escolhido para isso.
 
-import { chave, lerChave, somarDias, proximoDiaDoMes } from "./datas.js";
+import { chave, lerChave, somarDias, proximoDiaDoMes, proximoVencimentoDaConta } from "./datas.js";
 import { faturaAtual } from "./cartoes.js";
 
 export { proximoDiaDoMes }; // continua disponível por aqui (testes antigos usam)
@@ -35,10 +35,10 @@ export function listarCompromissos({ config, estado, hoje, atual, proximo }) {
     let data, id;
     if (conta.pagamentoId) {
       if (!atual || atual.regra.id !== conta.pagamentoId) continue;
-      data = proximoDiaDoMes(conta.dia, atual.data);
+      data = proximoVencimentoDaConta(conta, atual.data);
       id = `conta:${conta.id}:${chave(atual.data)}`; // uma vez por período
     } else {
-      data = proximoDiaDoMes(conta.dia, inicioPeriodo);
+      data = proximoVencimentoDaConta(conta, inicioPeriodo);
       if (!data || data > ate) continue;
       id = `conta:${conta.id}:${chave(data)}`; // uma vez por vencimento
     }
