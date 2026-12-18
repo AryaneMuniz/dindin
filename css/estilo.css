@@ -70,6 +70,7 @@ small { font-size: 0.8em; color: var(--apagado); font-weight: 400; }
 .cartao[data-estado="estourou"] .valor { color: var(--alerta); }
 .cartao[data-estado="vermelho"] .valor { color: var(--perigo); }
 .proximo { color: var(--apagado); font-size: 0.95rem; }
+.total-livre { color: var(--apagado); font-size: 0.8rem; margin-top: -4px; }
 
 /* ---------- blocos ---------- */
 .bloco, .secao, .aviso-pagamento {
@@ -447,7 +448,7 @@ li.atrasado .nome, li.atrasado strong, li.atrasado small { color: var(--perigo) 
 
 /* 👁️ esconder valores: borra o dinheiro em todas as telas */
 .olho { background: none; font-size: 1.2rem; padding: 4px 6px; }
-body[data-ocultar] :is(.valor, strong, .extrato td:nth-child(n+3), .proximo, .linha-bloco strong, .chip strong, .compromissos strong, .lancamentos strong) {
+body[data-ocultar] :is(.valor, .total-livre, strong, .extrato td:nth-child(n+3), .proximo, .linha-bloco strong, .chip strong, .compromissos strong, .lancamentos strong) {
   filter: blur(9px);
 }
 
