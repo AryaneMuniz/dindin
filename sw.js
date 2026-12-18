@@ -6,7 +6,7 @@
 // Estratégia "rede primeiro": tenta buscar a versão mais nova no GitHub Pages;
 // se não tiver internet, usa a cópia guardada. Assim as atualizações chegam sozinhas.
 
-const CACHE = "dindin-v36"; // mudou a lista de arquivos? suba o número
+const CACHE = "dindin-v37"; // mudou a lista de arquivos? suba o número
 
 const ARQUIVOS = [
   "./",
@@ -54,7 +54,7 @@ const ARQUIVOS = [
 
 // Instalação: baixa e guarda todos os arquivos.
 self.addEventListener("install", (evento) => {
-  evento.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)));
+  evento.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "reload" })))));
   self.skipWaiting(); // a versão nova passa a valer sem esperar fechar o app
 });
 
@@ -70,8 +70,11 @@ self.addEventListener("activate", (evento) => {
 // Cada pedido de arquivo: rede primeiro, cópia guardada se estiver offline.
 self.addEventListener("fetch", (evento) => {
   if (evento.request.method !== "GET") return;
+  if (new URL(evento.request.url).origin !== self.location.origin) return;
+  // cache "no-cache": o GitHub Pages manda guardar cada arquivo por 10 min; assim o
+  // navegador sempre pergunta ao site se mudou (se não mudou, a resposta é curtinha).
   evento.respondWith(
-    fetch(evento.request)
+    fetch(evento.request.url, { cache: "no-cache" })
       .then((resposta) => {
         const copia = resposta.clone();
         caches.open(CACHE).then((c) => c.put(evento.request, copia));
