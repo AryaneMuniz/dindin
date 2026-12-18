@@ -161,8 +161,7 @@ export function mostrarGastos(raiz, irPara) {
       ${res.contas ? `<div class="linha-bloco"><span>Contas pagas</span><strong>${reais(res.contas)}</strong></div>` : ""}
       ${res.faturas ? `<div class="linha-bloco"><span>Faturas pagas</span><strong>${reais(res.faturas)}</strong></div>` : ""}
       ${res.credito ? `<div class="linha-bloco"><span>Compras no crédito <small>(saem na fatura)</small></span><strong class="apagado">${reais(res.credito)}</strong></div>` : ""}
-      ${res.guardado ? `<div class="linha-bloco"><span>Guardei / investi</span><strong>${reais(res.guardado)}</strong></div>` : ""}
-      <div class="linha-bloco total"><span>Economia</span><strong>${pct(res.economia)}</strong></div>
+      <div class="linha-bloco total"><span>Guardei / investi</span><strong>${reais(res.guardado)}${res.economia != null ? ` <small class="apagado">${pct(res.economia)} do que entrou</small>` : ""}</strong></div>
       ${doAno ? `
       <table class="extrato ano">
         <thead><tr><th>Mês</th><th>Entrou</th><th>Guardei</th><th>%</th></tr></thead>
@@ -249,7 +248,7 @@ export function mostrarGastos(raiz, irPara) {
     if (e.target.closest('[data-acao="compartilhar"]')) {
       return compartilharResumo({
         titulo: nomeMes.format(new Date(ano, mes - 1, 1)),
-        destaque: ["Economia", pct(res.economia)],
+        destaque: ["Guardei", pct(res.economia)],
         linhas: [["Entrou", res.entradas], ["Débito / Pix", res.diaADia], ["Contas pagas", res.contas],
                  ["Faturas pagas", res.faturas], ["Guardei / investi", res.guardado]],
         categorias: categorias.filter(([, v]) => v > 0),

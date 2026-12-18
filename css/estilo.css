@@ -651,7 +651,11 @@ main { gap: 14px; }
 
 /* lista com subtítulos (contas por pagamento, faturas por mês, gastos por dia) */
 .sub { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.lista > ul + .sub { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.lista > ul + .sub, .lista > .sub + .sub { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--borda); }
+.sub-botao { width: 100%; background: none; border: 0; border-radius: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; align-items: center; }
+.sub-botao h2 { flex: 1; }
+.sub-botao::after { content: "›"; color: var(--apagado); font-size: 1.2rem; transition: transform .15s; }
+.sub-botao[aria-expanded="true"]::after { transform: rotate(90deg); }
 .lista .compromissos label, .lista .lancamentos li { padding: 9px 0; }
 
 /* número-resumo solto no topo da tela (sem caixa em volta) */

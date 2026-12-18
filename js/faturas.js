@@ -107,7 +107,7 @@ export function mostrarFaturas(raiz) {
     return `
         <div class="detalhe${k === abrindoAgora ? " abrindo" : ""}">
           ${f.compras.length ? `<ul class="lancamentos">${f.compras.map((c) => `
-            <li><button type="button" class="nome editar" data-editar="${esc(c.id)}">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}${c.de > 1 && c.parcela === c.de ? ' <span class="selo ultima">última</span>' : ""}</small></button>
+            <li>${c.prevista ? `<span class="nome">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))} · assinatura prevista</small></span>` : `<button type="button" class="nome editar" data-editar="${esc(c.id)}">${esc(c.nome)}<small>${diaCurto.format(lerChave(c.data))}${c.de > 1 ? ` · parcela ${c.parcela}/${c.de}` : ""}${c.de > 1 && c.parcela === c.de ? ' <span class="selo ultima">última</span>' : ""}</small></button>`}
               <strong>${reais(c.valor)}</strong></li>`).join("")}</ul>`
             : ""}
           ${f.anterior ? `<div class="linha-bloco"><span>Compras antigas</span><strong>${reais(f.anterior)}</strong></div>` : ""}

@@ -58,7 +58,7 @@ export function assinaturasPrevistas({ config, hoje, ate }) {
     if (!valida(a, config)) continue;
     const cartao = config.cartoes.find((c) => c.id === a.cartaoId);
     for (const d of cobrancas(a, amanha, ate)) {
-      lista.push({ cartaoId: a.cartaoId, venc: chave(vencimentoDaCompra(cartao, d)), valor: a.valor, nome: a.nome });
+      lista.push({ cartaoId: a.cartaoId, venc: chave(vencimentoDaCompra(cartao, d)), valor: a.valor, nome: a.nome, data: chave(d) });
     }
   }
   return lista;

@@ -3,7 +3,7 @@
 // dia e com quanto você termina. Tocando num mês, aparece dia a dia com o saldo.
 
 import { carregar, salvarConfig } from "./armazenamento.js";
-import { projetar, mediaDiaria, fimDoAnoQueVem, limiteSeguro } from "./projecao.js";
+import { projetar, mediaDiaria, fimDoAnoQueVem, limiteSeguro, podeGastar } from "./projecao.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { numero, barra, focar, pegarFoco, destacar } from "./movimento.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
@@ -54,9 +54,12 @@ export function mostrarFuturo(raiz) {
   // Gasto do dia a dia na projeção: o que a pessoa escolheu; senão a média (com 7+ dias
   // de uso). Sem nenhum dos dois fica 0 — mas ESCRITO no cartão, para o número grande
   // nunca parecer dinheiro que vai sobrar de verdade.
-  const escolhido = config.projecao?.gastoDiario;
-  const gastoDiario = escolhido ?? media;
-  const origem = escolhido != null ? "" : media > 0 ? "sua média" : "";
+  // 0 não conta como escolha: projetar sem gasto nenhum mostra um dinheiro que não vai sobrar.
+  // Sem escolha nem média: usa o "pode gastar por dia" de hoje.
+  const escolhido = config.projecao?.gastoDiario || null;
+  const porDiaHoje = media > 0 || escolhido ? 0 : Math.max(0, podeGastar({ config, estado, hoje: h })?.porDia ?? 0);
+  const gastoDiario = escolhido ?? (media > 0 ? media : porDiaHoje);
+  const origem = escolhido ? "" : media > 0 ? "sua média" : porDiaHoje > 0 ? "o seu por dia de hoje" : "";
   const ate = fimDoAnoQueVem(h);
   const seguro = limiteSeguro({ config, estado, hoje: h, ate });
   const r = projetar({ config, estado, hoje: h, ate, gastoDiario });

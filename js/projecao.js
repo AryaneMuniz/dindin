@@ -371,10 +371,15 @@ export function vencimentoNoMes(cartao, anoMes) {
  */
 export function listarFaturas({ config, estado, hoje }) {
   const lista = [];
+  // Assinaturas que ainda vão ser cobradas entram na fatura delas (como no "pode gastar"
+  // e na aba Contas), para o valor bater nas duas telas.
+  const previstas = assinaturasPrevistas({ config, hoje, ate: somarDias(hoje, 62) }); // só os próximos 2 meses
   for (const cartao of config.cartoes ?? []) {
     const prefixo = `fatura:${cartao.id}:`;
     const vencs = new Set(Object.keys(estado.faturas?.[cartao.id] ?? {}));
     for (const id of Object.keys(estado.pagos ?? {})) if (id.startsWith(prefixo)) vencs.add(id.slice(prefixo.length));
+    const doCartao = previstas.filter((a) => a.cartaoId === cartao.id);
+    for (const a of doCartao) vencs.add(a.venc);
 
     for (const venc of vencs) {
       const compras = [];
@@ -388,9 +393,14 @@ export function listarFaturas({ config, estado, hoje }) {
         });
       }
       const pago = estado.pagos?.[prefixo + venc] ?? null;
+      let prevista = 0;
+      if (!pago) for (const a of doCartao.filter((x) => x.venc === venc)) {
+        prevista += a.valor;
+        compras.push({ id: null, data: a.data, nome: a.nome, prevista: true, parcela: 1, de: 1, valor: a.valor });
+      }
       // Paga, mas com compras que entraram depois: o que falta é o "resto".
       const resto = pago ? Math.max(0, estado.faturas?.[cartao.id]?.[venc] ?? 0) : 0;
-      const total = pago ? (resto || pago.valor) : (estado.faturas?.[cartao.id]?.[venc] ?? 0);
+      const total = pago ? (resto || pago.valor) : (estado.faturas?.[cartao.id]?.[venc] ?? 0) + prevista;
       const doApp = compras.reduce((s, c) => s + c.valor, 0);
       const anterior = pago ? (pago.anterior ?? 0) : (estado.faturasAnteriores?.[cartao.id]?.[venc] ?? 0);
       if (!pago && total <= 0 && compras.length === 0) continue;

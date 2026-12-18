@@ -195,7 +195,7 @@ function resumo(id, config, estado) {
   return {
     pagamentos: nomes(config.pagamentos),
     saldo: estado.saldo?.em ? `${reais(estado.saldo.valor)} em ${curta(estado.saldo.em)}` : "",
-    metas: m.guardar || m.investir ? `${reais((m.guardar ?? 0) + (m.investir ?? 0))}/mês` : "desligado",
+    metas: m.guardar || m.investir ? `${reais((m.guardar ?? 0) + (m.investir ?? 0))}/mês${m.pagamentoId && (config.pagamentos ?? []).some((p) => p.id === m.pagamentoId) ? "" : " · não está separando"}` : "desligado",
     cartoes: nomes(config.cartoes) || "nenhum",
     contasFixas: contas.length ? `${contas.length} · ${reais(contas.reduce((t, c) => t + (c.valor ?? 0), 0))}/mês` : "nenhuma",
     objetivos: nomes(config.objetivos) || "nenhum",
