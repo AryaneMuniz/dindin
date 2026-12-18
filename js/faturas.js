@@ -5,7 +5,7 @@
 
 import { carregar, salvarEstado } from "./armazenamento.js";
 import { listarFaturas, vencimentoNoMes } from "./projecao.js";
-import { comprometido } from "./resumo.js";
+import { faturaAtual } from "./cartoes.js";
 import { definirAnterior, somarAnterior, marcarPago, desmarcarPago } from "./acoes.js";
 import { hoje, chave, lerChave } from "./datas.js";
 import { reais, paraCentavos, paraCampo } from "./dinheiro.js";
@@ -40,10 +40,15 @@ export function mostrarFaturas(raiz) {
     const m = f.venc.slice(0, 7);
     (porMes.get(m) ?? porMes.set(m, []).get(m)).push(f);
   }
-  const aPagar = todas.filter((f) => f.situacao !== "paga").reduce((s, f) => s + f.total, 0);
+  // "Falta pagar" = faturas de agora (até a fatura atual de cada cartão); as dos meses
+  // seguintes (parcelas) vão na linha pequena, sem somar duas vezes.
+  const naoPagas = todas.filter((f) => f.situacao !== "paga");
+  const ehDepois = (f) => f.venc > faturaAtual(f.cartao, h);
+  const aPagar = naoPagas.filter((f) => !ehDepois(f)).reduce((s, f) => s + f.total, 0);
+  const depois = naoPagas.filter(ehDepois).sort((a, b) => a.venc.localeCompare(b.venc));
   const temCartao = (config.cartoes ?? []).length > 0;
-  const preso = comprometido({ config, estado, hoje: h });
-  const totalPreso = preso.reduce((s, p) => s + p.valor, 0);
+  const preso = depois.length ? [{ anoMes: depois.at(-1).venc.slice(0, 7) }] : [];
+  const totalPreso = depois.reduce((s, f) => s + f.total, 0);
   const mesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit" });
 
   raiz.innerHTML = `
@@ -51,7 +56,7 @@ export function mostrarFaturas(raiz) {
 
     ${!temCartao ? '<p class="bloco apagado">Nenhum cartão cadastrado. Cadastre em Ajustes → Cartões.</p>' : `
     <div class="resumo-topo"><span>Falta pagar</span><strong>${numero("faturas-falta", aPagar)}</strong>
-      ${preso.length ? `<small>+ ${reais(totalPreso)} já comprometido em parcelas, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</small>` : ""}</div>`}
+      ${preso.length ? `<small>+ ${reais(totalPreso)} nos próximos meses, até ${mesCurto.format(new Date(...preso.at(-1).anoMes.split("-").map((n, i) => Number(n) - i), 1)).replace(". de ", "/").replace(" de ", "/")}</small>` : ""}</div>`}
 
 
 
